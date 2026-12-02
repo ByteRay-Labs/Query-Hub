@@ -58,5 +58,9 @@
   {
     "name": "shadow-saas.csv",
     "description": "This lookup file is used to identify SaaS products and enrich events with additional context such as vendor and category."
+  },
+  {
+    "name": "generative-ai-domains-extended.csv",
+    "description": "Extended list of generative AI domains and wildcard patterns, mapped to the AI service they belong to (domain, service)."
   }
 ]
