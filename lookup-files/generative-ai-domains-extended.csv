@@ -1,5 +1,5 @@
 domain,service
-ab.chatgpt.com,Openai
+ab.chatgpt.com,OpenAI
 ada.cx,Ada
 *.ada.cx,Ada
 adcreative.ai,Adcreative
@@ -10,8 +10,8 @@ ai21.com,Ai21
 *.ai21.com,Ai21
 aim.security,Aim
 *.aim.security,Aim
-aiplatform.googleapis.com,Googleapis
-aistudio.google.com,Google
+aiplatform.googleapis.com,Google Vertex AI
+aistudio.google.com,Google Gemini
 aiva.ai,Aiva
 *.aiva.ai,Aiva
 ajelix.com,Ajelix
@@ -20,39 +20,39 @@ akool.com,Akool
 *.akool.com,Akool
 aleph-alpha.com,Aleph-alpha
 *.aleph-alpha.com,Aleph-alpha
-alkali.generativelanguage.googleapis.com,Google
-alkalimakersuite-pa.clients6.google.com,Google
-android.chat.openai.com,Openai
+alkali.generativelanguage.googleapis.com,Google Gemini
+alkalimakersuite-pa.clients6.google.com,Google Gemini
+android.chat.openai.com,OpenAI
 *.anthropic.com,Anthropic
 anyword.com,Anyword
 *.anyword.com,Anyword
 api-inference.huggingface.co,Hugging Face
 api.anthropic.com,Anthropic
 api.assemblyai.com,Assemblyai
-api.business.githubcopilot.com,Microsoft Copilot
+api.business.githubcopilot.com,GitHub Copilot
 api.cohere.ai,Cohere
-api.deepseek.com,Deepseek
-api.elevenlabs.io,Elevenlabs
-api.enterprise.githubcopilot.com,Microsoft Copilot
+api.deepseek.com,DeepSeek
+api.elevenlabs.io,ElevenLabs
+api.enterprise.githubcopilot.com,GitHub Copilot
 api.fireworks.ai,Fireworks
-api.githubcopilot.com,Microsoft Copilot
+api.githubcopilot.com,GitHub Copilot
 api.groq.com,Groq
 api.huggingface.co,Hugging Face
-api.individual.githubcopilot.com,Microsoft Copilot
-api.klingai.com,Klingai
-api.minimax.chat,Minimax
+api.individual.githubcopilot.com,GitHub Copilot
+api.klingai.com,Kling AI
+api.minimax.chat,MiniMax
 api.mistral.ai,Mistral
-api.openai.com,Openai
+api.openai.com,OpenAI
 api.openrouter.ai,Openrouter
 api.perplexity.ai,Perplexity
 api.replicate.com,Replicate
-api.stability.ai,Stability
-api.together.xyz,Together Ai
-api.x.ai,Xai
+api.stability.ai,Stability AI
+api.together.xyz,Together AI
+api.x.ai,xAI
 api2.cursor.sh,Cursor
 api3.cursor.sh,Cursor
 api4.cursor.sh,Cursor
-app.character.ai,Character
+app.character.ai,Character.AI
 app.devin.ai,Devin
 app.gamma.app,Gamma
 app.heygen.com,Heygen
@@ -62,7 +62,7 @@ app.runwayml.com,Runway
 app.suno.ai,Suno
 app.synthesia.io,Synthesia
 app.udio.com,Udio
-appsgenaiserver-pa.clients6.google.com,Google
+appsgenaiserver-pa.clients6.google.com,Google Gemini
 arena.ai,Arena
 *.arena.ai,Arena
 artbreeder.com,Artbreeder
@@ -71,15 +71,15 @@ askyourpdf.com,Askyourpdf
 *.askyourpdf.com,Askyourpdf
 assemblyai.com,Assemblyai
 *.assemblyai.com,Assemblyai
-assistant.google.com,Google
-assistant.googleapis.com,Googleapis
+assistant.google.com,Google Assistant
+assistant.googleapis.com,Google Assistant
 augmentcode.com,Augmentcode
 *.augmentcode.com,Augmentcode
-auth.openai.com,Openai
-auth0.openai.com,Openai
+auth.openai.com,OpenAI
+auth0.openai.com,OpenAI
 avoma.com,Avoma
 *.avoma.com,Avoma
-bard.google.com,Google
+bard.google.com,Google Gemini
 base44.com,Base44
 *.base44.com,Base44
 baseten.co,Baseten
@@ -89,16 +89,16 @@ beatoven.ai,Beatoven
 beautiful.ai,Beautiful
 *.beautiful.ai,Beautiful
 bedrock.aws.amazon.com,Amazon Bedrock
-bfl.ai,Bfl
-*.bfl.ai,Bfl
-bfl.ml,Bfl
-*.bfl.ml,Bfl
+bfl.ai,Black Forest Labs
+*.bfl.ai,Black Forest Labs
+bfl.ml,Black Forest Labs
+*.bfl.ml,Black Forest Labs
 blackbox.ai,Blackbox
 *.blackbox.ai,Blackbox
-blackforestlabs.ai,Blackforestlabs
-*.blackforestlabs.ai,Blackforestlabs
-blackforestlabs.com,Blackforestlabs
-*.blackforestlabs.com,Blackforestlabs
+blackforestlabs.ai,Black Forest Labs
+*.blackforestlabs.ai,Black Forest Labs
+blackforestlabs.com,Black Forest Labs
+*.blackforestlabs.com,Black Forest Labs
 bland.ai,Bland
 *.bland.ai,Bland
 bolt.ai,Bolt
@@ -113,8 +113,8 @@ braintrust.dev,Braintrust
 *.braintrust.dev,Braintrust
 byword.ai,Byword
 *.byword.ai,Byword
-c.ai,C
-*.c.ai,C
+c.ai,Character.AI
+*.c.ai,Character.AI
 caktus.ai,Caktus
 *.caktus.ai,Caktus
 candy.ai,Candy
@@ -123,30 +123,30 @@ capcut.ai,Capcut
 *.capcut.ai,Capcut
 cartesia.ai,Cartesia
 *.cartesia.ai,Cartesia
-cdn.oaistatic.com,Openai
+cdn.oaistatic.com,OpenAI
 cerebras.ai,Cerebras
 *.cerebras.ai,Cerebras
-chai-research.com,Chai-research
-*.chai-research.com,Chai-research
+chai-research.com,Chai
+*.chai-research.com,Chai
 chai.ml,Chai
 *.chai.ml,Chai
-chaiapp.com,Chaiapp
-*.chaiapp.com,Chaiapp
-character.ai,Character
-*.character.ai,Character
+chaiapp.com,Chai
+*.chaiapp.com,Chai
+character.ai,Character.AI
+*.character.ai,Character.AI
 chat.com,Chat
-chat.deepseek.com,Deepseek
+chat.deepseek.com,DeepSeek
 chat.mistral.ai,Mistral
-chat.openai.com,Openai
+chat.openai.com,OpenAI
 chat.qwen.ai,Qwen
-chat.together.ai,Together Ai
+chat.together.ai,Together AI
 chat.z.ai,Z
 chatbase.co,Chatbase
 *.chatbase.co,Chatbase
 chatglm.cn,Chatglm
 *.chatglm.cn,Chatglm
-chatgpt.com,Openai
-*.chatgpt.com,Openai
+chatgpt.com,OpenAI
+*.chatgpt.com,OpenAI
 chatpdf.com,Chatpdf
 *.chatpdf.com,Chatpdf
 civitai.com,Civitai
@@ -175,13 +175,13 @@ codegpt.co,Codegpt
 *.codegpt.co,Codegpt
 codegpt.com,Codegpt
 *.codegpt.com,Codegpt
-codeium.com,Codeium
-*.codeium.com,Codeium
+codeium.com,Windsurf
+*.codeium.com,Windsurf
 coderabbit.ai,Coderabbit
 *.coderabbit.ai,Coderabbit
-codewhisperer.us-east-1.amazonaws.com,Amazonaws
-codium.ai,Codium
-*.codium.ai,Codium
+codewhisperer.us-east-1.amazonaws.com,Amazon Q Developer
+codium.ai,Qodo
+*.codium.ai,Qodo
 cohere.ai,Cohere
 *.cohere.ai,Cohere
 cohere.com,Cohere
@@ -199,10 +199,10 @@ console.groq.com,Groq
 console.mistral.ai,Mistral
 continue.dev,Continue
 *.continue.dev,Continue
-copilot-proxy.githubusercontent.com,Githubusercontent
-copilot-telemetry.githubusercontent.com,Githubusercontent
+copilot-proxy.githubusercontent.com,GitHub Copilot
+copilot-telemetry.githubusercontent.com,GitHub Copilot
 copilot.cloud.microsoft,Microsoft Copilot
-copilot.github.com,Microsoft Copilot
+copilot.github.com,GitHub Copilot
 copilot.microsoft.com,Microsoft Copilot
 copy.ai,Copy
 *.copy.ai,Copy
@@ -232,10 +232,10 @@ deepgram.com,Deepgram
 *.deepgram.com,Deepgram
 deepl.com,Deepl
 *.deepl.com,Deepl
-deepmind.com,Google
-*.deepmind.com,Google
-deepseek.com,Deepseek
-*.deepseek.com,Deepseek
+deepmind.com,Google DeepMind
+*.deepmind.com,Google DeepMind
+deepseek.com,DeepSeek
+*.deepseek.com,DeepSeek
 descript.ai,Descript
 *.descript.ai,Descript
 descript.com,Descript
@@ -250,18 +250,18 @@ dream.ai,Dream
 *.dream.ai,Dream
 dreamlike.art,Dreamlike
 *.dreamlike.art,Dreamlike
-dreamstudio.ai,Dreamstudio
-*.dreamstudio.ai,Dreamstudio
-duck.ai,Duck
-*.duck.ai,Duck
+dreamstudio.ai,Stability AI
+*.dreamstudio.ai,Stability AI
+duck.ai,Duck.ai
+*.duck.ai,Duck.ai
 e2b.dev,E2b
 *.e2b.dev,E2b
 ecto1usercontent.com,Ecto1usercontent
 *.ecto1usercontent.com,Ecto1usercontent
 elai.io,Elai
 *.elai.io,Elai
-elevenlabs.io,Elevenlabs
-*.elevenlabs.io,Elevenlabs
+elevenlabs.io,ElevenLabs
+*.elevenlabs.io,ElevenLabs
 elicit.com,Elicit
 *.elicit.com,Elicit
 factory.ai,Factory
@@ -274,16 +274,16 @@ fathom.video,Fathom
 *.fathom.video,Fathom
 feedhive.io,Feedhive
 *.feedhive.io,Feedhive
-files.oaiusercontent.com,Openai
+files.oaiusercontent.com,OpenAI
 fireflies.ai,Fireflies
 *.fireflies.ai,Fireflies
 firefly.adobe.com,Adobe Firefly
 fireworks.ai,Fireworks
 *.fireworks.ai,Fireworks
-fish.audio,Fish
-*.fish.audio,Fish
-fishaudio.com,Fishaudio
-*.fishaudio.com,Fishaudio
+fish.audio,Fish Audio
+*.fish.audio,Fish Audio
+fishaudio.com,Fish Audio
+*.fishaudio.com,Fish Audio
 fliki.ai,Fliki
 *.fliki.ai,Fliki
 flowiseai.com,Flowiseai
@@ -301,8 +301,8 @@ gamma.app,Gamma
 gauthmath.com,Gauthmath
 *.gauthmath.com,Gauthmath
 gemini.google.com,Google Gemini
-gemini.gstatic.com,Gstatic
-generativelanguage.googleapis.com,Google
+gemini.gstatic.com,Google Gemini
+generativelanguage.googleapis.com,Google Gemini
 genmo.ai,Genmo
 *.genmo.ai,Genmo
 genmo.com,Genmo
@@ -313,8 +313,8 @@ getimg.ai,Getimg
 *.getimg.ai,Getimg
 getimg.com,Getimg
 *.getimg.com,Getimg
-githubcopilot.com,Microsoft Copilot
-*.githubcopilot.com,Microsoft Copilot
+githubcopilot.com,GitHub Copilot
+*.githubcopilot.com,GitHub Copilot
 glean.com,Glean
 *.glean.com,Glean
 gpt3.com,Gpt3
@@ -323,9 +323,9 @@ grain.com,Grain
 *.grain.com,Grain
 greptile.com,Greptile
 *.greptile.com,Greptile
-grok.com,Xai
-*.grok.com,Xai
-grok.x.ai,Xai
+grok.com,xAI
+*.grok.com,xAI
+grok.x.ai,xAI
 groq.ai,Groq
 *.groq.ai,Groq
 groq.com,Groq
@@ -374,20 +374,20 @@ hume.ai,Hume
 *.hume.ai,Hume
 hunter.io,Hunter
 *.hunter.io,Hunter
-hyperwrite.ai,Hyperwrite
-*.hyperwrite.ai,Hyperwrite
-hyperwriteai.com,Hyperwriteai
-*.hyperwriteai.com,Hyperwriteai
+hyperwrite.ai,HyperWrite
+*.hyperwrite.ai,HyperWrite
+hyperwriteai.com,HyperWrite
+*.hyperwriteai.com,HyperWrite
 ideogram.ai,Ideogram
 *.ideogram.ai,Ideogram
-imagine.meta.com,Meta
+imagine.meta.com,Meta AI
 inflection.ai,Inflection
 *.inflection.ai,Inflection
 invideo.ai,Invideo
 *.invideo.ai,Invideo
 invideo.io,Invideo
 *.invideo.io,Invideo
-ios.chat.openai.com,Openai
+ios.chat.openai.com,OpenAI
 is.ai,Is
 *.is.ai,Is
 janitorai.com,Janitorai
@@ -398,22 +398,22 @@ jasper.ai,Jasper
 *.jasper.ai,Jasper
 jenni.ai,Jenni
 *.jenni.ai,Jenni
-jnn-pa.googleapis.com,Googleapis
+jnn-pa.googleapis.com,Google
 kaiber.ai,Kaiber
 *.kaiber.ai,Kaiber
 kaiber.com,Kaiber
 *.kaiber.com,Kaiber
 kimi.com,Kimi
 *.kimi.com,Kimi
-kimi.moonshot.cn,Moonshot
+kimi.moonshot.cn,Kimi
 kindroid.ai,Kindroid
 *.kindroid.ai,Kindroid
 kits.ai,Kits
 *.kits.ai,Kits
-kling.ai,Kling
-*.kling.ai,Kling
-klingai.com,Klingai
-*.klingai.com,Klingai
+kling.ai,Kling AI
+*.kling.ai,Kling AI
+klingai.com,Kling AI
+*.klingai.com,Kling AI
 koala.sh,Koala
 *.koala.sh,Koala
 krea.ai,Krea
@@ -438,10 +438,10 @@ litellm.ai,Litellm
 *.litellm.ai,Litellm
 llama.ai,Llama
 *.llama.ai,Llama
-lmarena.ai,Lmarena
-*.lmarena.ai,Lmarena
-lmsys.org,Lmsys
-*.lmsys.org,Lmsys
+lmarena.ai,LMArena
+*.lmarena.ai,LMArena
+lmsys.org,LMArena
+*.lmsys.org,LMArena
 looka.com,Looka
 *.looka.com,Looka
 loudly.com,Loudly
@@ -454,10 +454,10 @@ ltx.studio,Ltx
 *.ltx.studio,Ltx
 ltx.video,Ltx
 *.ltx.video,Ltx
-luma.ai,Luma
-*.luma.ai,Luma
-lumalabs.ai,Lumalabs
-*.lumalabs.ai,Lumalabs
+luma.ai,Luma AI
+*.luma.ai,Luma AI
+lumalabs.ai,Luma AI
+*.lumalabs.ai,Luma AI
 mage.space,Mage
 *.mage.space,Mage
 magnific.ai,Magnific
@@ -471,19 +471,19 @@ meetgeek.ai,Meetgeek
 *.meetgeek.ai,Meetgeek
 mem.ai,Mem
 *.mem.ai,Mem
-meta-agents-apps.workers.dev,Workers
-meta.ai,Meta Ai
-*.meta.ai,Meta Ai
-metaaiusercontent.com,Metaaiusercontent
-*.metaaiusercontent.com,Metaaiusercontent
+meta-agents-apps.workers.dev,Meta AI
+meta.ai,Meta AI
+*.meta.ai,Meta AI
+metaaiusercontent.com,Meta AI
+*.metaaiusercontent.com,Meta AI
 midjourney.com,Midjourney
 *.midjourney.com,Midjourney
-minimax.chat,Minimax
-*.minimax.chat,Minimax
-minimax.io,Minimax
-*.minimax.io,Minimax
-minimaxi.com,Minimaxi
-*.minimaxi.com,Minimaxi
+minimax.chat,MiniMax
+*.minimax.chat,MiniMax
+minimax.io,MiniMax
+*.minimax.io,MiniMax
+minimaxi.com,MiniMax
+*.minimaxi.com,MiniMax
 mistral.ai,Mistral
 *.mistral.ai,Mistral
 modelscope.ai,Modelscope
@@ -492,8 +492,8 @@ modelscope.cn,Modelscope
 *.modelscope.cn,Modelscope
 monica.im,Monica
 *.monica.im,Monica
-moonshot.cn,Moonshot
-*.moonshot.cn,Moonshot
+moonshot.cn,Kimi
+*.moonshot.cn,Kimi
 murf.ai,Murf
 *.murf.ai,Murf
 muse.ai,Muse
@@ -508,9 +508,9 @@ nightfall.ai,Nightfall
 *.nightfall.ai,Nightfall
 nomi.ai,Nomi
 *.nomi.ai,Nomi
-notebook.google.com,Google
-notebooklm-pa.googleapis.com,Googleapis
-notebooklm.google.com,Google
+notebook.google.com,Google NotebookLM
+notebooklm-pa.googleapis.com,Google NotebookLM
+notebooklm.google.com,Google NotebookLM
 notion.ai,Notion
 *.notion.ai,Notion
 novelai.net,Novelai
@@ -521,19 +521,19 @@ novita.ai,Novita
 *.novita.ai,Novita
 numerous.ai,Numerous
 *.numerous.ai,Numerous
-oaistatic.com,Openai
-*.oaistatic.com,Openai
-oaistatsig.com,Openai
-*.oaistatsig.com,Openai
-oaiusercontent.com,Openai
-*.oaiusercontent.com,Openai
+oaistatic.com,OpenAI
+*.oaistatic.com,OpenAI
+oaistatsig.com,OpenAI
+*.oaistatsig.com,OpenAI
+oaiusercontent.com,OpenAI
+*.oaiusercontent.com,OpenAI
 ocoya.com,Ocoya
 *.ocoya.com,Ocoya
 octo.ai,Octo
 *.octo.ai,Octo
 opa-pa.clients6.google.com,Google
-opa-pa.googleapis.com,Googleapis
-*.openai.com,Openai
+opa-pa.googleapis.com,Google
+*.openai.com,OpenAI
 openart.ai,Openart
 *.openart.ai,Openart
 openrouter.ai,Openrouter
@@ -544,7 +544,7 @@ opus.pro,Opus
 *.opus.pro,Opus
 opusclip.com,Opusclip
 *.opusclip.com,Opusclip
-origin-tracker.githubusercontent.com,Githubusercontent
+origin-tracker.githubusercontent.com,GitHub Copilot
 otter.ai,Otter
 *.otter.ai,Otter
 paperpal.com,Paperpal
@@ -583,7 +583,7 @@ pika.art,Pika
 pixverse.ai,Pixverse
 *.pixverse.ai,Pixverse
 platform.claude.com,Anthropic
-platform.openai.com,Openai
+platform.openai.com,OpenAI
 play.ai,Play
 *.play.ai,Play
 play.ht,Play
@@ -607,10 +607,10 @@ promptlayer.com,Promptlayer
 *.promptlayer.com,Promptlayer
 protectai.com,Protectai
 *.protectai.com,Protectai
-proxy.business.githubcopilot.com,Microsoft Copilot
-proxy.enterprise.githubcopilot.com,Microsoft Copilot
-proxy.individual.githubcopilot.com,Microsoft Copilot
-q.us-east-1.amazonaws.com,Amazonaws
+proxy.business.githubcopilot.com,GitHub Copilot
+proxy.enterprise.githubcopilot.com,GitHub Copilot
+proxy.individual.githubcopilot.com,GitHub Copilot
+q.us-east-1.amazonaws.com,Amazon Q Developer
 qodo.ai,Qodo
 *.qodo.ai,Qodo
 quickchat.ai,Quickchat
@@ -619,8 +619,8 @@ quillbot.com,Quillbot
 *.quillbot.com,Quillbot
 qwen.ai,Qwen
 *.qwen.ai,Qwen
-qwenlm.ai,Qwenlm
-*.qwenlm.ai,Qwenlm
+qwenlm.ai,Qwen
+*.qwenlm.ai,Qwen
 read.ai,Read
 *.read.ai,Read
 recraft.ai,Recraft
@@ -658,7 +658,7 @@ riffusion.com,Riffusion
 *.riffusion.com,Riffusion
 rime.ai,Rime
 *.rime.ai,Rime
-robinfrontend-pa.googleapis.com,Googleapis
+robinfrontend-pa.googleapis.com,Google Gemini
 robustintelligence.com,Robustintelligence
 *.robustintelligence.com,Robustintelligence
 rows.com,Rows
@@ -690,17 +690,17 @@ slidesai.io,Slidesai
 *.slidesai.io,Slidesai
 soniox.com,Soniox
 *.soniox.com,Soniox
-sora.chatgpt.com,Openai
-sora.com,Openai
-*.sora.com,Openai
+sora.chatgpt.com,OpenAI
+sora.com,OpenAI
+*.sora.com,OpenAI
 soundraw.io,Soundraw
 *.soundraw.io,Soundraw
 speechify.com,Speechify
 *.speechify.com,Speechify
 speechmatics.com,Speechmatics
 *.speechmatics.com,Speechmatics
-stability.ai,Stability
-*.stability.ai,Stability
+stability.ai,Stability AI
+*.stability.ai,Stability AI
 stack-ai.com,Stack-ai
 *.stack-ai.com,Stack-ai
 starryai.com,Starryai
@@ -718,14 +718,14 @@ surferseo.com,Surferseo
 *.surferseo.com,Surferseo
 sweep.dev,Sweep
 *.sweep.dev,Sweep
-sydney.bing.com,Bing
+sydney.bing.com,Microsoft Copilot
 synthesia.io,Synthesia
 *.synthesia.io,Synthesia
 synthflow.ai,Synthflow
 *.synthflow.ai,Synthflow
 tabnine.com,Tabnine
 *.tabnine.com,Tabnine
-tailwind-pa.googleapis.com,Googleapis
+tailwind-pa.googleapis.com,Google NotebookLM
 talkie-ai.app,Talkie-ai
 *.talkie-ai.app,Talkie-ai
 talkie-ai.com,Talkie-ai
@@ -740,15 +740,15 @@ textcortex.com,Textcortex
 *.textcortex.com,Textcortex
 tldv.io,Tldv
 *.tldv.io,Tldv
-together.ai,Together Ai
-*.together.ai,Together Ai
-together.xyz,Together Ai
-*.together.xyz,Together Ai
+together.ai,Together AI
+*.together.ai,Together AI
+together.xyz,Together AI
+*.together.xyz,Together AI
 tome.app,Tome
 *.tome.app,Tome
-tongyi.aliyun.com,Aliyun
-tongyi.com,Tongyi
-*.tongyi.com,Tongyi
+tongyi.aliyun.com,Qwen
+tongyi.com,Qwen
+*.tongyi.com,Qwen
 topazlabs.com,Topazlabs
 *.topazlabs.com,Topazlabs
 trulens.org,Trulens
@@ -792,7 +792,7 @@ voiceflow.com,Voiceflow
 waa-pa.clients6.google.com,Google
 wandb.ai,Wandb
 *.wandb.ai,Wandb
-wenxin.baidu.com,Baidu
+wenxin.baidu.com,Baidu ERNIE
 windsurf.com,Windsurf
 *.windsurf.com,Windsurf
 wombo.ai,Wombo
@@ -803,12 +803,18 @@ writefull.com,Writefull
 *.writefull.com,Writefull
 writesonic.com,Writesonic
 *.writesonic.com,Writesonic
-ws.chatgpt.com,Openai
-x.ai,Xai
-*.x.ai,Xai
-yiyan.baidu.com,Baidu
+ws.chatgpt.com,OpenAI
+x.ai,xAI
+*.x.ai,xAI
+yiyan.baidu.com,Baidu ERNIE
 you.com,You
 *.you.com,You
-yuanbao.tencent.com,Tencent
+yuanbao.tencent.com,Tencent Yuanbao
 z.ai,Z
 *.z.ai,Z
+anthropic.com,Anthropic
+ernie.baidu.com,Baidu ERNIE
+gigachat.sberbank.ru,GigaChat
+openai.com,OpenAI
+v0.dev,V0
+*.v0.dev,V0
