@@ -1,0 +1,28 @@
+# Copy this folder to dashboards/<your-slug>/ and fill in the fields.
+# Allowed values are the same as for queries/ and are enforced by the Validate Dashboards check.
+
+name: My Dashboard Title
+description: One or two sentences on what the dashboard shows. This is the text on the tile.
+author: Your Name or Team
+
+tags:            # Hunting | Monitoring | Detection
+  - Monitoring
+log_sources:     # Endpoint | Network | Identity | Cloud | Mail | Other
+  - Endpoint
+cs_required_modules:   # Insight | Identity | Spotlight | CSPM / ASPM / DSPM | Data Protection | IT Automation
+  - Insight
+mitre_ids:       # technique IDs, optional
+  - T1021.001
+
+# Lookup files, parsers or connectors the dashboard depends on (optional, free text)
+requirements:
+  - lookup-files/tor-exit-nodes.csv
+
+explanation: |
+  **Section 1 · ...** answers ...
+
+  **Telemetry needed:** ...
+
+  **How to read it:** ...
+
+  **Tuning / known limitations:** ...

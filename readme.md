@@ -2,7 +2,7 @@
 
 This repository is the source for the [**CQL Hub**](https://www.byteray.com/cql-hub): a **free, community-driven collection** of **CrowdStrike Falcon Next-Gen SIEM / LogScale queries** maintained by [ByteRay](https://www.byteray.com).
 
-Every query in `queries/` is published on the CQL Hub website, where you can browse, search and filter them, and open them directly in Falcon.
+Every query in `queries/` is published on the CQL Hub website, where you can browse, search and filter them, and open them directly in Falcon. Every dashboard in `dashboards/` is published on the Hub's **Dashboards** tab as an importable Next-Gen SIEM template with a preview.
 
 ---
 
@@ -22,8 +22,9 @@ Every query in `queries/` is published on the CQL Hub website, where you can bro
 | Path | Contents |
 |---|---|
 | `queries/` | One `.yml` per query, see [contributing.md](contributing.md) for the format |
+| `dashboards/` | One folder per Falcon Next-Gen SIEM dashboard (`dashboard.yaml` + `meta.yml` + `screenshot.png`), see [dashboards/README.md](dashboards/README.md) |
 | `lookup-files/` | CSV lookup files referenced by some queries (cloud provider IP ranges, known-bad package lists, etc.) |
-| `.github/` | Query validation and the automation that turns website submissions into pull requests |
+| `.github/` | Query and dashboard validation, the automation that turns website submissions into pull requests, and the sync to the website |
 
 ## Contributing
 
@@ -33,6 +34,8 @@ We welcome new queries and improvements to existing ones.
 - **Or** fork this repository and open a pull request with a new `queries/<name>.yml`.
 
 Details, the YAML format and the allowed field values are in the [Contributing Guide](contributing.md). Once a PR is merged, the query appears on the CQL Hub.
+
+**Dashboards** are contributed by pull request only: one folder under `dashboards/` with the Falcon export, a small metadata file and a screenshot. The format and the checklist are in [dashboards/README.md](dashboards/README.md).
 
 ## License
 

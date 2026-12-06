@@ -83,6 +83,16 @@ The lists above are enforced by `.github/workflows/validate.yml`; a PR with an u
 - **Attribute yourself.** Fill in `author` (and your GitHub handle on the website form) so you're credited.
 - **Improve, don't duplicate.** If a similar query exists, open a PR against that file instead.
 
+## Contributing a dashboard
+
+Falcon Next-Gen SIEM dashboards live in `dashboards/<slug>/` and are contributed **by pull request only**. A contribution is one folder with
+
+- `dashboard.yaml`: the unmodified Falcon export (schema v0.17.0),
+- `meta.yml`: name, description, author, tags, log sources, modules, MITRE IDs, same allowed values as above,
+- `screenshot.png`: 16:9, at least 1600×900 px, demo data only (optional; without it the site shows a schematic layout preview).
+
+The full format, the checklist and how to open the PR are in [dashboards/README.md](dashboards/README.md). The `Validate Dashboards` check runs on every PR.
+
 ## Questions
 
 Open an issue in this repository or reach out via [byteray.com](https://www.byteray.com).
