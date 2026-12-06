@@ -138,6 +138,7 @@ def field_data(c: DashboardContribution, repo: str, sha: str, related_ids: list[
         "mitre-ids": join_list(c.meta_list("mitre_ids")),
         "requirements": join_list(c.meta_list("requirements")),
         "data-sources": join_list(c.data_sources),
+        "data-source-groups": join_list(c.data_source_groups),
         "widget-count": len(c.widgets),
         "query-count": len(c.query_widgets),
         "section-count": len(c.sections),

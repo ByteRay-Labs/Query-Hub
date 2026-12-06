@@ -107,6 +107,20 @@ class DashboardContribution:
                     out[k].append(v)
         return out
 
+    @property
+    def data_source_groups(self) -> list[str]:
+        """Coarse data-source families for filters: 'Falcon sensor', 'Identity Protection', 'Falcon audit',
+        or the third-party vendor/dataset name. Derived from data_source_keys."""
+        out: list[str] = []
+
+        def add(x: str):
+            if x and x not in out:
+                out.append(x)
+        for key, vals in self.data_source_keys.items():
+            for v in vals:
+                add(group_data_source(key, v))
+        return out
+
     def meta_list(self, key: str) -> list[str]:
         v = self.meta.get(key)
         if v is None:
@@ -157,6 +171,43 @@ def extract_data_source_pairs(cql: str) -> list[tuple[str, str]]:
             seen.add(p)
             out.append(p)
     return out
+
+
+_IDP_PREFIXES = ("ActiveDirectory", "Idp", "IdentityProtection")
+_AUDIT_HINTS = ("falcon_audit", "falcon.audit", "falcon.cloud", "cs.audit")
+_VENDOR_NAMES = {"microsoft": "Microsoft", "crowdstrike": "CrowdStrike", "okta": "Okta", "cisco": "Cisco",
+                 "paloalto": "Palo Alto", "palo_alto": "Palo Alto", "fortinet": "Fortinet", "aws": "AWS",
+                 "amazon": "AWS", "google": "Google", "gcp": "Google Cloud", "azure": "Azure", "zscaler": "Zscaler",
+                 "proofpoint": "Proofpoint", "abnormal": "Abnormal", "vectra": "Vectra", "checkpoint": "Check Point"}
+_DATASET_NAMES = {"defender-identity": "Microsoft Defender for Identity", "defender-endpoint": "Microsoft Defender",
+                  "entra": "Microsoft Entra ID", "azuread": "Microsoft Entra ID", "o365": "Microsoft 365",
+                  "office365": "Microsoft 365", "m365": "Microsoft 365", "cloudtrail": "AWS CloudTrail", "okta": "Okta",
+                  "falcon.identity": "Identity Protection", "sensor_metadata": "Falcon sensor",
+                  "detections": "Falcon detections"}
+
+
+def group_data_source(key: str, value: str) -> str:
+    """Map one (tag key, value) pair to a coarse family label."""
+    v = value.strip()
+    lv = v.lower()
+    if key == "event_simpleName":
+        if v.startswith(_IDP_PREFIXES):
+            return "Identity Protection"
+        return "Falcon sensor"
+    if any(h in lv for h in _AUDIT_HINTS):
+        return "Falcon audit"
+    if key == "Vendor":
+        return _VENDOR_NAMES.get(lv, v.replace("_", " ").title())
+    if key in ("event.kind", "type"):
+        return ""
+    if key in ("event.module", "event.dataset", "Product", "repo"):
+        for k, name in _DATASET_NAMES.items():
+            if k in lv:
+                return name
+        if lv in ("search-all", "third-party", "base_sensor", "falcon"):
+            return "Falcon sensor" if lv != "third-party" else "Third-party logs"
+        return v.replace("_", " ").replace("-", " ").title()
+    return v
 
 
 def extract_data_sources(cql: str) -> list[str]:
