@@ -44,7 +44,7 @@ Describes the dashboard for the site. Same vocabulary as the query files in `que
 | `mitre_ids` | optional | List of technique IDs, e.g. `T1021.001` (must start with `T`) |
 | `requirements` | optional | Free text list: lookup files, parsers, third-party connectors the dashboard depends on |
 
-Everything else on the site (widget count, widget types, the data sources each widget queries, links to matching Hub queries) is derived from `dashboard.yaml` automatically. You do not maintain it.
+Everything else on the site (widget count, widget types, the data sources each widget queries, a section overview built from your note widgets, links to matching Hub queries) is derived from `dashboard.yaml` automatically. You do not maintain it. Tip: a short note widget at the top of each section becomes that section's description on the site.
 
 Minimal example:
 

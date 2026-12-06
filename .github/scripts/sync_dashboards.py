@@ -100,7 +100,9 @@ def related_for(c: DashboardContribution, hub: list[dict]) -> list[str]:
 
 # ----------------------------------------------------------------------------- field mapping
 def widgets_html(c: DashboardContribution) -> str:
-    """Server-rendered widget list for the detail page (rich text)."""
+    """Server-rendered section overview for the detail page (rich text): per section its title,
+    the text of its note widget(s) and the widget titles. Queries are deliberately not listed;
+    the YAML download has them."""
     parts = []
     sections = c.sections or [{"id": "_all", "title": "", "widgetIds": [w.id for w in c.widgets]}]
     by_id = {w.id: w for w in c.widgets}
@@ -108,20 +110,15 @@ def widgets_html(c: DashboardContribution) -> str:
         ws = [by_id[i] for i in s["widgetIds"] if i in by_id]
         if not ws:
             continue
+        notes = [w for w in ws if w.type == "note" and (w.description or "").strip()]
+        qs = [w for w in ws if w.type == "query"]
         if s.get("title"):
-            parts.append(f"<h3>{html.escape(str(s['title']))}</h3>")
-        for w in ws:
-            if w.type == "query":
-                kind = html.escape(w.visualization or "query")
-                parts.append(f"<h4>{html.escape(w.title or w.id)}</h4>")
-                parts.append(f"<p><em>{kind}</em></p>")
-                if w.description:
-                    parts.append(f"<p>{html.escape(w.description)}</p>")
-                parts.append(f"<pre><code>{html.escape((w.query or '').strip())}</code></pre>")
-            elif w.type == "note":
-                # notes carry the explanatory text of each section; show them as quotes
-                txt = html.escape(w.description or "")
-                parts.append(f"<blockquote>{html.escape(w.title or '')}" + (f"<br>{txt}" if txt else "") + "</blockquote>")
+            parts.append(f"<h4>{html.escape(str(s['title']))}</h4>")
+        for n in notes:
+            parts.append(f"<p>{html.escape(n.description.strip())}</p>")
+        if qs:
+            titles = " · ".join(html.escape(w.title or w.id) for w in qs)
+            parts.append(f"<p><em>{len(qs)} widget{'s' if len(qs) != 1 else ''}:</em> {titles}</p>")
     return "\n".join(parts)
 
 
