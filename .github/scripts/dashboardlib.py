@@ -117,25 +117,39 @@ class DashboardContribution:
 
 
 # ----------------------------------------------------------------------------- CQL data sources
+def _expand_value(val: str) -> list[str]:
+    """Turn a regex-ish tag value into plain names: ^Prefix(A|B)Suffix$ -> PrefixASuffix, PrefixBSuffix.
+    Values that stay regex-like (wildcards, classes, quantifiers) are dropped."""
+    v = val.strip().strip("^$")
+    if not v:
+        return []
+    m = re.fullmatch(r"([A-Za-z0-9_.\-]*)\(([A-Za-z0-9_.\-|]+)\)([A-Za-z0-9_.\-]*)", v)
+    if m:
+        return [m.group(1) + alt + m.group(3) for alt in m.group(2).split("|") if alt]
+    if re.search(r"[\\\[\]()*+?{}|^$]", v):
+        return []
+    return [v]
+
+
 def extract_data_source_pairs(cql: str) -> list[tuple[str, str]]:
     pairs: list[tuple[str, str]] = []
     cql_nc = "\n".join(line.split("//")[0] for line in cql.splitlines())  # strip // comments
     for m in _TAG_ASSIGN.finditer(cql_nc):
         key = m.group(1)
         val = m.group(2) or m.group(3) or m.group(4)
-        if val and val != "*":
-            pairs.append((key, val.strip()))
+        for v in _expand_value(val or ""):
+            pairs.append((key, v))
     for m in _TAG_IN.finditer(cql_nc):
         key = m.group(1) or m.group(3)
         vals = m.group(2) or m.group(4) or ""
         for v in re.findall(r"\"([^\"]+)\"|([A-Za-z0-9_.\-]+)", vals):
             val = v[0] or v[1]
-            if val:
-                pairs.append((key, val.strip()))
+            for x in _expand_value(val or ""):
+                pairs.append((key, x))
     for m in _PLAIN_ESN.finditer(cql_nc):
         val = m.group(1) or m.group(2)
-        if val:
-            pairs.append(("event_simpleName", val.strip()))
+        for x in _expand_value(val or ""):
+            pairs.append(("event_simpleName", x))
     # de-dupe, keep order
     seen, out = set(), []
     for p in pairs:
@@ -320,7 +334,7 @@ def load_contribution(folder: Path) -> DashboardContribution:
                 blob = " ".join(filter(None, [w.title, w.query or "", w.description or ""]))
                 if re.search(r"\b[0-9a-f]{32}\b", blob):
                     warnings.append(f"{DASHBOARD_FILE}: widget '{w.id}' contains a 32-hex value (CID/AID?) – remove tenant specifics")
-                if re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", blob) and not re.search(r"\b(?:10|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.", blob):
+                if re.search(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", blob) and not re.search(r"\b(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.", blob):
                     warnings.append(f"{DASHBOARD_FILE}: widget '{w.id}' contains a public IPv4 literal – make sure it is not tenant-specific")
 
     # ---- screenshot / preview
