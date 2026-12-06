@@ -156,6 +156,7 @@ def field_data(c: DashboardContribution, repo: str, sha: str, related_ids: list[
         "created": created,
         "updated": updated,
         "page-url": page,
+        "page-link": page,
         "related-queries": related_ids,
     }
     if img_path:
@@ -179,6 +180,9 @@ def diff_dashboard_fields(desired: dict, existing: dict) -> list[str]:
             continue
         elif k == "schematic-preview":
             if bool(v) != bool(e):
+                changed.append(k)
+        elif k in ("created", "updated"):
+            if str(v or "")[:10] != str(e or "")[:10]:   # Webflow returns full ISO timestamps
                 changed.append(k)
         elif isinstance(v, (int, float)) and not isinstance(v, bool):
             if e is None or float(v) != float(e):
