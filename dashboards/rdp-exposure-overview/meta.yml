@@ -1,0 +1,22 @@
+name: RDP Exposure Overview
+description: Shows internet-facing RDP listeners, inbound accepts from public IPs and the accounts that log on over RDP, so exposure and lateral movement are visible in one place.
+author: ByteRay
+tags:
+  - Monitoring
+  - Hunting
+log_sources:
+  - Endpoint
+  - Network
+cs_required_modules:
+  - Insight
+mitre_ids:
+  - T1021.001
+  - T1133
+explanation: |
+  **Section 1 · Exposure** answers which Windows hosts accept RDP (port 3389) from public address space, how many distinct sources hit them and how that develops over time. The table at the bottom is the drill-down per host.
+
+  **Section 2 · RDP logons** shows who logs on interactively over RDP (LogonType 10), which hosts are the targets and where the sources are located.
+
+  **Telemetry needed:** `NetworkReceiveAcceptIP4`, `NetworkListenIP4` and `UserLogon` from the Falcon sensor on Windows.
+
+  **Tuning:** Exclude jump hosts and RDP gateways on `ComputerName` in the exposure widgets; exclude service accounts on `UserName` in section 2.

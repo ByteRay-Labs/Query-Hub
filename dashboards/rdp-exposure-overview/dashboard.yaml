@@ -1,0 +1,215 @@
+name: RDP Exposure Overview
+description: Internet-facing RDP listeners, inbound accepts from public IPs and RDP logons · Falcon sensor telemetry
+labels:
+- ByteRay
+- RDP
+- Exposure
+timeSelector: {}
+sharedTimeInterval:
+  enabled: true
+  isLive: false
+  start: 24h
+updateFrequency: never
+parameters: {}
+sections:
+  exposure:
+    title: 1 · Exposure
+    collapsed: false
+    widgetIds:
+    - ov-intro
+    - kpi-hosts
+    - kpi-src
+    - kpi-accepts
+    - kpi-listen
+    - accepts-time
+    - accepts-table
+    order: 0
+  logons:
+    title: 2 · RDP logons
+    collapsed: false
+    widgetIds:
+    - lg-intro
+    - logon-users
+    - logon-targets
+    - logon-map
+    order: 1
+widgets:
+  ov-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: What this section shows
+    description: ''
+    type: note
+    text: |-
+      Hosts that accept RDP from public address space and how often. Read left to right: how many hosts, how many unique sources, then the list.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  kpi-hosts:
+    x: 0
+    y: 3
+    width: 3
+    height: 3
+    title: Hosts accepting public RDP
+    description: ''
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win
+      | LocalPort=3389
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | count(ComputerName, distinct=true, as=Hosts)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  kpi-src:
+    x: 3
+    y: 3
+    width: 3
+    height: 3
+    title: Unique public sources
+    description: ''
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win
+      | LocalPort=3389
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | count(RemoteAddressIP4, distinct=true, as=Sources)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  kpi-accepts:
+    x: 6
+    y: 3
+    width: 3
+    height: 3
+    title: Inbound accepts
+    description: ''
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win
+      | LocalPort=3389
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | count(as=Accepts)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  kpi-listen:
+    x: 9
+    y: 3
+    width: 3
+    height: 3
+    title: Hosts listening on 3389
+    description: ''
+    queryString: |-
+      #event_simpleName=NetworkListenIP4 event_platform=Win
+      | LocalPort=3389
+      | count(ComputerName, distinct=true, as=Hosts)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  accepts-time:
+    x: 0
+    y: 6
+    width: 12
+    height: 5
+    title: Public RDP accepts over time
+    description: ''
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win
+      | LocalPort=3389
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | timeChart(series=ComputerName, function=count(), span=1h, limit=10)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  accepts-table:
+    x: 0
+    y: 11
+    width: 12
+    height: 7
+    title: 'Internet-exposed RDP: inbound accepts from public IPs'
+    description: ''
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win
+      | LocalPort=3389
+      // Drop private, loopback, link-local and CGNAT source ranges
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8", "169.254.0.0/16", "100.64.0.0/10"])
+      | groupBy([ComputerName, aip], function=[count(as=TotalAccepts), count(RemoteAddressIP4, distinct=true, as=UniqueRemoteIPs), collect([RemoteAddressIP4], limit=20), max(@timestamp, as=LastSeen)])
+      | formatTime("%Y-%m-%d %H:%M:%S", field=LastSeen, as=LastSeen)
+      | sort(UniqueRemoteIPs, order=desc, limit=200)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lg-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: What this section shows
+    description: ''
+    type: note
+    text: |-
+      Who logs on over RDP (LogonType 10) and from where. Service accounts and jump hosts will dominate; exclude them once you know them.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  logon-users:
+    x: 0
+    y: 3
+    width: 6
+    height: 6
+    title: Top RDP users
+    description: ''
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | groupBy([UserName], function=[count(as=Logons), count(ComputerName, distinct=true, as=Hosts)])
+      | sort(Logons, order=desc, limit=25)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  logon-targets:
+    x: 6
+    y: 3
+    width: 6
+    height: 6
+    title: Top RDP targets
+    description: ''
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | groupBy([ComputerName], function=[count(as=Logons), count(UserName, distinct=true, as=Users)])
+      | sort(Logons, order=desc, limit=25)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  logon-map:
+    x: 0
+    y: 9
+    width: 12
+    height: 6
+    title: RDP logon sources
+    description: ''
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | RemoteAddressIP4=*
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16"])
+      | ipLocation(RemoteAddressIP4)
+      | worldMap(ip=RemoteAddressIP4)
+    start: 24h
+    end: now
+    isLive: false
+    visualization: world-map
+    type: query
+$schema: https://schemas.humio.com/dashboard/v0.17.0
