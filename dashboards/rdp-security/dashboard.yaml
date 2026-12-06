@@ -1,0 +1,1816 @@
+name: ByteRay-RDP-Security-EN
+description: 'RDP security dashboard: who logs on where and when via RDP, failed logons, unusual connections, critical systems and privileged accounts, the Kerberos view from Identity Protection, RDP network and attack surface. Data sources: Falcon EDR sensor telemetry (UserLogon, UserLogonFailed2, UserLogoff, NetworkConnectIP4, NetworkReceiveAcceptIP4, ProcessRollup2) and Falcon Identity Protection (ActiveDirectoryServiceAccessRequest). Customer-neutral, no tenant-specific filters; parameters to exclude systems and users and to set the time zone. As of 2026-12-06'
+labels:
+- ByteRay
+- RDP
+- Security
+- Identity
+timeSelector: {}
+sharedTimeInterval:
+  enabled: true
+  isLive: false
+  start: 7d
+updateFrequency: never
+parameters:
+  exclude_system:
+    label: Exclude systems (host name or IP, - = none)
+    order: 0
+    type: text
+    defaultValue: '-'
+    width: 2
+  exclude_user:
+    label: Exclude users (- = none)
+    order: 1
+    type: text
+    defaultValue: '-'
+    width: 1
+  timezone:
+    label: Time zone (IANA name)
+    order: 2
+    type: text
+    defaultValue: Europe/Berlin
+    width: 1
+sections:
+  overview:
+    title: 1 · Overview
+    collapsed: false
+    widgetIds:
+    - ov-intro
+    - ov-logons
+    - ov-users
+    - ov-targets
+    - ov-sources
+    - ov-failed
+    - ov-admin
+    - ov-external
+    - ov-dc
+    - ov-trend
+    - ov-bytarget
+    order: 0
+  who:
+    title: 2 · Who logs on where and when
+    collapsed: false
+    widgetIds:
+    - who-intro
+    - who-latest
+    - who-topusers
+    - who-toptargets
+    - who-matrix
+    - who-sources
+    - who-duration
+    - who-heat
+    - who-hours
+    order: 1
+  failed:
+    title: 3 · Failed logons
+    collapsed: false
+    widgetIds:
+    - fail-intro
+    - fail-table
+    - fail-trend
+    - fail-reasons
+    - fail-spray
+    - fail-success
+    - fail-users
+    order: 2
+  unusual:
+    title: 4 · Unusual connections
+    collapsed: false
+    widgetIds:
+    - un-intro
+    - un-external
+    - un-map
+    - un-loopback
+    - un-local
+    - un-offhours
+    - un-fanout
+    - un-multisrc
+    - un-ws
+    order: 3
+  baseline:
+    title: 5 · First-time connections (30-day lookback)
+    collapsed: false
+    widgetIds:
+    - bl-intro
+    - bl-newkpi
+    - bl-trend
+    - un-new
+    - bl-newusers
+    order: 4
+    timeSelector:
+      start: 30d
+      end: now
+  critical:
+    title: 6 · Critical systems and privileged accounts
+    collapsed: false
+    widgetIds:
+    - cr-intro
+    - cr-dc
+    - cr-dcfail
+    - cr-admin
+    - cr-sankey
+    - cr-admintrend
+    - cr-servers
+    order: 5
+  identity:
+    title: '7 · Identity Protection: RDP from the Kerberos view'
+    collapsed: false
+    widgetIds:
+    - id-intro
+    - id-req
+    - id-failkpi
+    - id-users
+    - id-targets
+    - id-trend
+    - id-toptargets
+    - id-table
+    - id-fail
+    order: 6
+  network:
+    title: 8 · RDP network and attack surface
+    collapsed: false
+    widgetIds:
+    - net-intro
+    - net-inext-kpi
+    - net-outext-kpi
+    - net-listen-kpi
+    - net-clients-kpi
+    - net-trend
+    - net-inext
+    - net-outext
+    - net-proc
+    - net-scan
+    - net-cmd
+    order: 7
+widgets:
+  ov-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 8
+    title: What this dashboard shows
+    description: ''
+    type: note
+    text: |-
+      **RDP Security Dashboard.** It answers three questions: *who* logs on *where* and *when* via Remote Desktop, where logons fail, and which connections are out of the ordinary.
+
+      **Data basis:** Falcon sensor events `UserLogon`, `UserLogonFailed2` and `UserLogoff` with `LogonType=10` (RemoteInteractive) on Windows, plus network and process telemetry on port 3389 and the Kerberos view from Falcon Identity Protection. Counting always happens on the **target system** – systems without a sensor only appear in section 7 (Identity).
+
+      **How to read it:** `LogonType=10` covers classic RDP as well as sessions on terminal servers and Citrix workers. System type (workstation / server / domain controller) and source host are resolved via the sensor master data (`aid_master_main.csv`); a `-` as source host means: source without a Falcon sensor, or IP not unique. All times use the **Time zone** parameter (IANA name such as `Europe/Berlin`, `UTC` or `America/New_York`).
+
+      **Exclusion filters (parameters at the top):** by default nothing is excluded. *Exclude systems* hides all events in which a system is the source or the target, *Exclude users* hides accounts. Enter one value with wildcards (`TS-*`, `10.20.30.*`, `svc_*`) or a comma-separated list of exact values (`ts01, ts02, 10.20.30.15`); case does not matter, and `-` means nothing is excluded. Host names match the system that reported the event (for logons: the target), IPs match both ends – to hide a terminal server completely, enter its name and its IP. The filters apply to all sections except the command table in section 8 and also hide genuine lateral movement involving an excluded system or account – reset them to `-` for a full review.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ov-logons:
+    x: 0
+    y: 8
+    width: 3
+    height: 3
+    title: RDP logons
+    description: Successful RemoteInteractive logons in the time range.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | count(as=Logons)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-users:
+    x: 3
+    y: 8
+    width: 3
+    height: 3
+    title: Users
+    description: Distinct accounts with at least one RDP logon.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | count(UserName, distinct=true, as=Users)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-targets:
+    x: 6
+    y: 8
+    width: 3
+    height: 3
+    title: Target systems
+    description: Systems on which an RDP logon took place.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | count(aid, distinct=true, as=Targets)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-sources:
+    x: 9
+    y: 8
+    width: 3
+    height: 3
+    title: Source IPs
+    description: Distinct source addresses of the RDP sessions.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | count(RemoteAddressIP4, distinct=true, as=Sources)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-failed:
+    x: 0
+    y: 11
+    width: 3
+    height: 3
+    title: Failed logons
+    description: UserLogonFailed2 with LogonType 10. Details in section 3.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | count(as=Failed)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-admin:
+    x: 3
+    y: 11
+    width: 3
+    height: 3
+    title: Admin sessions
+    description: RDP logons with local admin rights on the target (UserIsAdmin=1).
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 UserIsAdmin=1
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | count(as=AdminSessions)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-external:
+    x: 6
+    y: 11
+    width: 3
+    height: 3
+    title: Logons from external IPs
+    description: 'Source outside private address ranges. Expected value: 0.'
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | count(as=External)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-dc:
+    x: 9
+    y: 11
+    width: 3
+    height: 3
+    title: Logons to domain controllers
+    description: RDP sessions on systems with ProductType 2. Details in section 6.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | ProductType=2
+      | count(as=DCLogons)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-trend:
+    x: 0
+    y: 14
+    width: 6
+    height: 6
+    title: 'Logons over time: successful vs. failed'
+    description: Spikes in failed attempts without matching successes point to brute force or password spraying.
+    queryString: |-
+      #event_simpleName=/^(UserLogon|UserLogonFailed2)$/ event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | case { #event_simpleName=UserLogon | Result := "Successful"; * | Result := "Failed" }
+      | timeChart(series=Result, function=count())
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ov-bytarget:
+    x: 6
+    y: 14
+    width: 6
+    height: 6
+    title: Logons per target system (top 10)
+    description: Which systems carry the RDP load. New series are new targets.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | timeChart(series=ComputerName, function=count(), limit=10)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  who-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 5
+    title: Logons in detail
+    description: ''
+    type: note
+    text: |-
+      This section is the logbook: every successful RDP logon with time, account, target system and source. Below it are the aggregations – top users, top targets, the user–target matrix and the source systems.
+
+      **How to read it:** The matrix shows which account regularly works on which system; the *Sources* column shows from how many addresses that happened. Session durations come from `UserLogoff` (logon to logoff time) – very long sessions are usually disconnected sessions that were never logged off, and a risk for session hijacking. Logoff events carry no source address, so in the duration table an excluded system is only matched as the target.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  who-latest:
+    x: 0
+    y: 5
+    width: 12
+    height: 9
+    title: Latest RDP logons (who · where · when)
+    description: Newest first, 500 rows at most. Admin = local admin rights on the target system.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | rename(field=ComputerName, as=TargetHost)
+      | match(file="aid_master_main.csv", field=RemoteAddressIP4, column=LocalAddressIP4, include=[ComputerName], strict=false)
+      | rename(field=ComputerName, as=SourceHost)
+      | default(field=SourceHost, value="-")
+      | case { UserIsAdmin=1 | Admin := "yes"; * | Admin := "no" }
+      | default(field=user.full_name, value="-")
+      | Time := formatTime("%Y-%m-%d %H:%M:%S", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[LogonDomain, Domain], [UserName, User], [user.full_name, Name], [RemoteAddressIP4, SourceIP]])
+      | table([Time, Domain, User, Name, TargetHost, SystemType, SourceIP, SourceHost, Admin], limit=500)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  who-topusers:
+    x: 0
+    y: 14
+    width: 6
+    height: 6
+    title: Top users by logons
+    description: The 15 most active RDP accounts.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName], function=count(as=Logons))
+      | sort(Logons, order=desc, limit=15)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: bar-chart
+    type: query
+  who-toptargets:
+    x: 6
+    y: 14
+    width: 6
+    height: 6
+    title: Top target systems by logons
+    description: The 15 most used RDP targets.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([ComputerName], function=count(as=Logons))
+      | sort(Logons, order=desc, limit=15)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: bar-chart
+    type: query
+  who-matrix:
+    x: 0
+    y: 20
+    width: 12
+    height: 8
+    title: User–target matrix
+    description: 'Per account and target system: number of logons, number of source addresses, first and last logon in the time range.'
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName, ComputerName], function=[count(as=Logons), count(RemoteAddressIP4, distinct=true, as=Sources), min(@timestamp, as=FirstSeen), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Logons, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=FirstSeen, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost]])
+      | table([User, TargetHost, Logons, Sources, FirstSeen, LastSeen], sortby=Logons, order=desc, limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  who-sources:
+    x: 0
+    y: 28
+    width: 6
+    height: 8
+    title: Source systems of the RDP sessions
+    description: Where people work from via RDP. Source host resolved from the sensor master data.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | rename(field=ComputerName, as=TargetHost)
+      | match(file="aid_master_main.csv", field=RemoteAddressIP4, column=LocalAddressIP4, include=[ComputerName], strict=false)
+      | rename(field=ComputerName, as=SourceHost)
+      | default(field=SourceHost, value="-")
+      | groupBy([RemoteAddressIP4, SourceHost], function=[count(as=Logons), count(UserName, distinct=true, as=Users), count(TargetHost, distinct=true, as=Targets), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Logons, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=RemoteAddressIP4, as=SourceIP)
+      | table([SourceIP, SourceHost, Logons, Users, Targets, LastSeen], sortby=Logons, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  who-duration:
+    x: 6
+    y: 28
+    width: 6
+    height: 8
+    title: Session duration per user and target (hours)
+    description: Calculated from UserLogoff. Sessions longer than 24 hours are flagged.
+    queryString: |-
+      #event_simpleName=UserLogoff event_platform=Win LogonType=10 LogonTime=* LogoffTime=*
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | Minutes := (LogoffTime - LogonTime) / 60
+      | groupBy([UserName, ComputerName], function=[count(as=Sessions), avg(Minutes, as=Avg), max(Minutes, as=Longest)], limit=max)
+      | AvgHours := Avg / 60 | LongestHours := Longest / 60
+      | AvgHours := format("%.1f", field=AvgHours) | LongestHours := format("%.1f", field=LongestHours)
+      | case { test(Longest >= 1440) | Status := "🟠 over 24 h"; * | Status := "🟢 normal" }
+      | rename(field=[[UserName, User], [ComputerName, TargetHost]])
+      | table([Status, User, TargetHost, Sessions, AvgHours, LongestHours], sortby=LongestHours, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  who-heat:
+    x: 0
+    y: 36
+    width: 8
+    height: 6
+    title: Logons by weekday and hour
+    description: The normal working pattern at a glance. Cells outside core hours lead to section 4.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | Hour := formatTime("%H", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | Day := formatTime("%a", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | case { Day=/^Mo/ | Weekday := "1 Mon"; Day=/^(Tu|Di)/ | Weekday := "2 Tue"; Day=/^(We|Mi)/ | Weekday := "3 Wed"; Day=/^(Th|Do)/ | Weekday := "4 Thu"; Day=/^Fr/ | Weekday := "5 Fri"; Day=/^Sa/ | Weekday := "6 Sat"; * | Weekday := "7 Sun" }
+      | groupBy([Weekday, Hour], function=count(as=Logons))
+    start: 7d
+    end: now
+    isLive: false
+    visualization: heat-map
+    type: query
+  who-hours:
+    x: 8
+    y: 36
+    width: 4
+    height: 6
+    title: Logons by hour
+    description: Distribution across the day (selected time zone).
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | Hour := formatTime("%H", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | groupBy([Hour], function=count(as=Logons))
+      | sort(Hour, order=asc, type=string, limit=24)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: bar-chart
+    type: query
+  fail-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 4
+    title: Putting failed attempts into context
+    description: ''
+    type: note
+    text: |-
+      Shown are failed RemoteInteractive logons (`UserLogonFailed2`, `LogonType=10`) with the reason decoded from Status and SubStatus.
+
+      **Important:** With Network Level Authentication (NLA) enabled, a wrong password already fails before the RDP session and is logged as a network logon (LogonType 3) – those attempts are deliberately not included here because they cannot be attributed to RDP unambiguously. The Kerberos side of this is in section 7.
+
+      **Traffic light:** 🔴 many failed attempts or many accounts from one source (spray) · 🟠 notable · 🟢 isolated cases, typically typos. *Failed attempts followed by success* is the most important view: a guessed password or a forgetful user.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  fail-table:
+    x: 0
+    y: 4
+    width: 12
+    height: 8
+    title: Failed RDP logons by account, target and source
+    description: Sorted by number of failed attempts.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | case {
+          SubStatus=3221225578 | Reason := "Wrong password";
+          SubStatus=3221225572 | Reason := "Unknown user";
+          SubStatus=3221225586 | Reason := "Account disabled";
+          SubStatus=3221225583 | Reason := "Outside logon hours";
+          SubStatus=3221225584 | Reason := "Workstation not allowed";
+          SubStatus=3221225585 | Reason := "Password expired";
+          SubStatus=3221225875 | Reason := "Account expired";
+          Status=3221226036 | Reason := "Account locked out";
+          Status=3221225819 | Reason := "Logon type not granted";
+          Status=3221226020 | Reason := "Password must be changed";
+          * | Reason := format("Status %s / SubStatus %s", field=[Status, SubStatus]) }
+      | groupBy([UserName, ComputerName, RemoteAddressIP4, Reason], function=[count(as=FailedAttempts), max(@timestamp, as=LastSeen)], limit=max)
+      | case { test(FailedAttempts >= 10) | Status := "🔴 high"; test(FailedAttempts >= 3) | Status := "🟠 notable"; * | Status := "🟢 isolated" }
+      | sort(FailedAttempts, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost], [RemoteAddressIP4, SourceIP]])
+      | table([Status, User, TargetHost, SourceIP, Reason, FailedAttempts, LastSeen], sortby=FailedAttempts, order=desc, limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  fail-trend:
+    x: 0
+    y: 12
+    width: 8
+    height: 6
+    title: Failed attempts over time by reason
+    description: Clustering in time reveals automated attempts.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | case {
+          SubStatus=3221225578 | Reason := "Wrong password";
+          SubStatus=3221225572 | Reason := "Unknown user";
+          SubStatus=3221225586 | Reason := "Account disabled";
+          SubStatus=3221225583 | Reason := "Outside logon hours";
+          SubStatus=3221225584 | Reason := "Workstation not allowed";
+          SubStatus=3221225585 | Reason := "Password expired";
+          SubStatus=3221225875 | Reason := "Account expired";
+          Status=3221226036 | Reason := "Account locked out";
+          Status=3221225819 | Reason := "Logon type not granted";
+          Status=3221226020 | Reason := "Password must be changed";
+          * | Reason := format("Status %s / SubStatus %s", field=[Status, SubStatus]) }
+      | timeChart(series=Reason, function=count(), limit=10)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  fail-reasons:
+    x: 8
+    y: 12
+    width: 4
+    height: 6
+    title: Failure reasons
+    description: Many 'Unknown user' entries point to enumeration.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | case {
+          SubStatus=3221225578 | Reason := "Wrong password";
+          SubStatus=3221225572 | Reason := "Unknown user";
+          SubStatus=3221225586 | Reason := "Account disabled";
+          SubStatus=3221225583 | Reason := "Outside logon hours";
+          SubStatus=3221225584 | Reason := "Workstation not allowed";
+          SubStatus=3221225585 | Reason := "Password expired";
+          SubStatus=3221225875 | Reason := "Account expired";
+          Status=3221226036 | Reason := "Account locked out";
+          Status=3221225819 | Reason := "Logon type not granted";
+          Status=3221226020 | Reason := "Password must be changed";
+          * | Reason := format("Status %s / SubStatus %s", field=[Status, SubStatus]) }
+      | groupBy([Reason], function=count(as=FailedAttempts))
+      | sort(FailedAttempts, order=desc, limit=15)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: pie-chart
+    type: query
+  fail-spray:
+    x: 0
+    y: 18
+    width: 6
+    height: 7
+    title: Brute force and password spraying per source
+    description: One source against many accounts = spray, many attempts against one account = brute force.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([RemoteAddressIP4], function=[count(as=FailedAttempts), count(UserName, distinct=true, as=Users), count(ComputerName, distinct=true, as=Targets), max(@timestamp, as=LastSeen)], limit=max)
+      | case { test(Users >= 5) | Status := "🔴 suspected spray"; test(FailedAttempts >= 10) | Status := "🟠 suspected brute force"; * | Status := "🟢 unremarkable" }
+      | sort(FailedAttempts, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=RemoteAddressIP4, as=SourceIP)
+      | table([Status, SourceIP, FailedAttempts, Users, Targets, LastSeen], sortby=FailedAttempts, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  fail-success:
+    x: 6
+    y: 18
+    width: 6
+    height: 7
+    title: Failed attempts followed by success
+    description: Accounts with at least 3 failed attempts and at least one successful logon on the same target.
+    queryString: |-
+      #event_simpleName=/^(UserLogon|UserLogonFailed2)$/ event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | Account := lower(UserName)
+      | case { #event_simpleName=UserLogonFailed2 | F := 1 | S := 0; * | F := 0 | S := 1 }
+      | groupBy([Account, ComputerName], function=[sum(F, as=FailedAttempts), sum(S, as=Successes), max(@timestamp, as=LastSeen)], limit=max)
+      | test(FailedAttempts >= 3) | test(Successes >= 1)
+      | sort(FailedAttempts, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[Account, User], [ComputerName, TargetHost]])
+      | table([User, TargetHost, FailedAttempts, Successes, LastSeen], sortby=FailedAttempts, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  fail-users:
+    x: 0
+    y: 25
+    width: 12
+    height: 5
+    title: Accounts with the most failed attempts
+    description: Top 15 accounts, with the number of affected targets and sources.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName], function=[count(as=FailedAttempts), count(ComputerName, distinct=true, as=Targets), count(RemoteAddressIP4, distinct=true, as=Sources)])
+      | sort(FailedAttempts, order=desc, limit=15)
+      | rename(field=UserName, as=User)
+      | table([User, FailedAttempts, Targets, Sources], sortby=FailedAttempts, order=desc, limit=15)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 6
+    title: What is out of the ordinary
+    description: ''
+    type: note
+    text: |-
+      Each widget checks a pattern that is rare in normal operation and common in attacks:
+
+      - **External source IPs** – RDP straight from the internet; should be empty.
+      - **Loopback source (127.x)** – the session came through a local tunnel (SSH, reverse proxy, tunnelling tool) or a nested session.
+      - **Local accounts and built-in Administrator** – bypass central control and MFA; classic for lateral movement with reused passwords.
+      - **Outside business hours** – weekends and 20:00 to 06:00.
+      - **One source to many targets / one account from many sources** – hopping patterns or shared credentials. Terminal server and Citrix farms produce expectedly broad patterns here; the thresholds are set high accordingly, and known farms and jump hosts can be removed with *Exclude systems*.
+      - **RDP to workstations** – client-to-client RDP is rarely legitimate.
+
+      Empty tables are the good result here.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  un-external:
+    x: 0
+    y: 6
+    width: 7
+    height: 7
+    title: RDP logons from external IPs
+    description: Source outside private address ranges, with country and provider.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | groupBy([RemoteAddressIP4, UserName, ComputerName], function=[count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | ipLocation(RemoteAddressIP4)
+      | asn(RemoteAddressIP4)
+      | default(field=RemoteAddressIP4.country, value="-") | default(field=RemoteAddressIP4.org, value="-")
+      | sort(Logons, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[RemoteAddressIP4.country, Country], [RemoteAddressIP4.org, Provider], [UserName, User], [ComputerName, TargetHost], [RemoteAddressIP4, SourceIP]])
+      | table([SourceIP, Country, Provider, User, TargetHost, Logons, LastSeen], sortby=Logons, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-map:
+    x: 7
+    y: 6
+    width: 5
+    height: 7
+    title: Origin of external RDP connections
+    description: Successful and failed logons from external addresses.
+    queryString: |-
+      #event_simpleName=/^(UserLogon|UserLogonFailed2)$/ event_platform=Win LogonType=10 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | groupBy([RemoteAddressIP4], function=count(as=Connections), limit=20000)
+      | worldMap(ip=RemoteAddressIP4, magnitude=sum(Connections))
+    start: 7d
+    end: now
+    isLive: false
+    visualization: world-map
+    type: query
+  un-loopback:
+    x: 0
+    y: 13
+    width: 6
+    height: 6
+    title: RDP via loopback (tunnel indicator)
+    description: 'Source 127.x: session through a local tunnel or port forwarding.'
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 RemoteAddressIP4=/^127\./
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | case { UserIsAdmin=1 | Admin := "yes"; * | Admin := "no" }
+      | groupBy([UserName, ComputerName, RemoteAddressIP4, Admin], function=[count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost], [RemoteAddressIP4, SourceIP]])
+      | table([User, Admin, TargetHost, SourceIP, Logons, LastSeen], sortby=Logons, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-local:
+    x: 6
+    y: 13
+    width: 6
+    height: 6
+    title: Local accounts and built-in Administrator via RDP
+    description: Logon domain equals the computer name, or the SID ends in -500.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | LD := upper(LogonDomain) | CN := upper(ComputerName)
+      | case { UserSid=/-500$/ | AccountType := "Built-in Administrator (RID 500)"; test(LD == CN) | AccountType := "Local account" }
+      | groupBy([UserName, ComputerName, RemoteAddressIP4, AccountType], function=[count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Logons, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost], [RemoteAddressIP4, SourceIP]])
+      | table([AccountType, User, TargetHost, SourceIP, Logons, LastSeen], sortby=Logons, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-offhours:
+    x: 0
+    y: 19
+    width: 12
+    height: 7
+    title: Logons outside business hours
+    description: Weekends and weekdays 20:00 to 06:00 (selected time zone).
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | Hour := formatTime("%H", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | Day := formatTime("%a", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | case { Day=/^S/ | TimeWindow := "Weekend"; Hour=/^(0[0-5]|2[0-3])$/ | TimeWindow := "Night (20:00-06:00)" }
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | case { UserIsAdmin=1 | Admin := "yes"; * | Admin := "no" }
+      | groupBy([UserName, ComputerName, SystemType, TimeWindow, Admin], function=[count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Logons, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost]])
+      | table([TimeWindow, User, Admin, TargetHost, SystemType, Logons, LastSeen], sortby=Logons, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-fanout:
+    x: 0
+    y: 26
+    width: 6
+    height: 7
+    title: One source, many targets
+    description: Sources with RDP sessions on at least 5 target systems. 🟠 from 10, 🔴 from 20.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | rename(field=ComputerName, as=TargetHost)
+      | match(file="aid_master_main.csv", field=RemoteAddressIP4, column=LocalAddressIP4, include=[ComputerName], strict=false)
+      | rename(field=ComputerName, as=SourceHost)
+      | default(field=SourceHost, value="-")
+      | groupBy([RemoteAddressIP4, SourceHost], function=[count(TargetHost, distinct=true, as=Targets), count(UserName, distinct=true, as=Users), count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | test(Targets >= 5)
+      | case { test(Targets >= 20) | Status := "🔴 very broad"; test(Targets >= 10) | Status := "🟠 broad"; * | Status := "🟢 moderate" }
+      | sort(Targets, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=RemoteAddressIP4, as=SourceIP)
+      | table([Status, SourceIP, SourceHost, Targets, Users, Logons, LastSeen], sortby=Targets, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-multisrc:
+    x: 6
+    y: 26
+    width: 6
+    height: 7
+    title: One account, many sources
+    description: Accounts that logged on from at least 3 source addresses.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName], function=[count(RemoteAddressIP4, distinct=true, as=Sources), count(ComputerName, distinct=true, as=Targets), count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | test(Sources >= 3)
+      | sort(Sources, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=UserName, as=User)
+      | table([User, Sources, Targets, Logons, LastSeen], sortby=Sources, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  un-ws:
+    x: 0
+    y: 33
+    width: 12
+    height: 6
+    title: RDP logons to workstations
+    description: Target system is a client (ProductType 1).
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | ProductType=1
+      | rename(field=ComputerName, as=TargetHost)
+      | match(file="aid_master_main.csv", field=RemoteAddressIP4, column=LocalAddressIP4, include=[ComputerName], strict=false)
+      | rename(field=ComputerName, as=SourceHost)
+      | default(field=SourceHost, value="-")
+      | groupBy([UserName, TargetHost, RemoteAddressIP4, SourceHost], function=[count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Logons, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [RemoteAddressIP4, SourceIP]])
+      | table([User, TargetHost, SourceIP, SourceHost, Logons, LastSeen], sortby=Logons, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  bl-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 4
+    title: New compared with the last 30 days
+    description: ''
+    type: note
+    text: |-
+      This section has a **fixed time range of 30 days** and does not follow the dashboard's time selection. It compares the last 48 hours with the rest of that range.
+
+      **New** means: the combination of account and target system (or the account as such) appeared within the 30 days for the first time in the last 48 hours. Load-balanced farms constantly create new combinations – what matters are new combinations on single servers, with admin accounts or on systems from section 6. If data retention is shorter than 30 days, correspondingly more will look new.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  bl-newkpi:
+    x: 0
+    y: 4
+    width: 3
+    height: 5
+    title: New account–target combinations (48 h)
+    description: First seen in the last 48 hours, relative to 30 days.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName, ComputerName], function=min(@timestamp, as=FirstSeen), limit=max)
+      | test(FirstSeen > now() - 172800000)
+      | count(as=NewCombinations)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  bl-trend:
+    x: 3
+    y: 4
+    width: 9
+    height: 5
+    title: RDP usage per day (30 days)
+    description: Logons, active accounts and target systems per day as the normal level.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | timeChart(function=[count(as=Logons), count(UserName, distinct=true, as=Users), count(aid, distinct=true, as=Targets)], span=1d, timezone=?{timezone="Europe/Berlin"})
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  un-new:
+    x: 0
+    y: 9
+    width: 8
+    height: 8
+    title: First-time account–target combinations
+    description: Newest first.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName, ComputerName], function=[count(as=Logons), min(@timestamp, as=FirstSeen), max(@timestamp, as=LastSeen), count(RemoteAddressIP4, distinct=true, as=Sources)], limit=max)
+      | test(FirstSeen > now() - 172800000)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=FirstSeen, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost]])
+      | table([User, TargetHost, FirstSeen, LastSeen, Logons, Sources], sortby=FirstSeen, order=desc, limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  bl-newusers:
+    x: 8
+    y: 9
+    width: 4
+    height: 8
+    title: Accounts with their first RDP logon
+    description: Accounts whose first RDP logon within the 30 days happened in the last 48 hours.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | groupBy([UserName], function=[min(@timestamp, as=FirstSeen), count(as=Logons), count(ComputerName, distinct=true, as=Targets)], limit=max)
+      | test(FirstSeen > now() - 172800000)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=FirstSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=UserName, as=User)
+      | table([User, FirstSeen, Logons, Targets], sortby=FirstSeen, order=desc, limit=100)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  cr-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 5
+    title: Domain controllers, servers and admin sessions
+    description: ''
+    type: note
+    text: |-
+      Critical systems are detected automatically: **domain controllers** (ProductType 2) and **servers** (ProductType 3) from the sensor master data – no host list has to be maintained. A session counts as privileged if the account has local admin rights on the target (`UserIsAdmin=1`).
+
+      **How to read it:** RDP to domain controllers should be limited to a few tier-0 accounts and dedicated admin workstations – any other row in the DC table deserves a look. In the admin flow diagram, wide bands show which admin accounts work on which systems; an admin account with many targets is the biggest lever if it is compromised. 🟠 *admin on client* marks admin RDP to workstations. The exclusion parameters apply here as well – reset them to `-` when reviewing domain controller access.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  cr-dc:
+    x: 0
+    y: 5
+    width: 12
+    height: 6
+    title: RDP logons to domain controllers
+    description: Every single session, newest first.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | ProductType=2
+      | rename(field=ComputerName, as=TargetHost)
+      | match(file="aid_master_main.csv", field=RemoteAddressIP4, column=LocalAddressIP4, include=[ComputerName], strict=false)
+      | rename(field=ComputerName, as=SourceHost)
+      | default(field=SourceHost, value="-")
+      | case { UserIsAdmin=1 | Admin := "yes"; * | Admin := "no" }
+      | Time := formatTime("%Y-%m-%d %H:%M:%S", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [RemoteAddressIP4, SourceIP]])
+      | table([Time, User, Admin, TargetHost, SourceIP, SourceHost], limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  cr-dcfail:
+    x: 0
+    y: 11
+    width: 12
+    height: 5
+    title: Failed RDP logons to domain controllers
+    description: Failed attempts directly at the DC, with reason.
+    queryString: |-
+      #event_simpleName=UserLogonFailed2 event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | ProductType=2
+      | case {
+          SubStatus=3221225578 | Reason := "Wrong password";
+          SubStatus=3221225572 | Reason := "Unknown user";
+          SubStatus=3221225586 | Reason := "Account disabled";
+          SubStatus=3221225583 | Reason := "Outside logon hours";
+          SubStatus=3221225584 | Reason := "Workstation not allowed";
+          SubStatus=3221225585 | Reason := "Password expired";
+          SubStatus=3221225875 | Reason := "Account expired";
+          Status=3221226036 | Reason := "Account locked out";
+          Status=3221225819 | Reason := "Logon type not granted";
+          Status=3221226020 | Reason := "Password must be changed";
+          * | Reason := format("Status %s / SubStatus %s", field=[Status, SubStatus]) }
+      | groupBy([UserName, ComputerName, RemoteAddressIP4, Reason], function=[count(as=FailedAttempts), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(FailedAttempts, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [ComputerName, TargetHost], [RemoteAddressIP4, SourceIP]])
+      | table([User, TargetHost, SourceIP, Reason, FailedAttempts, LastSeen], sortby=FailedAttempts, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  cr-admin:
+    x: 0
+    y: 16
+    width: 12
+    height: 8
+    title: Privileged RDP sessions
+    description: Admin account, target, system type and source.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 UserIsAdmin=1
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | rename(field=ComputerName, as=TargetHost)
+      | match(file="aid_master_main.csv", field=RemoteAddressIP4, column=LocalAddressIP4, include=[ComputerName], strict=false)
+      | rename(field=ComputerName, as=SourceHost)
+      | default(field=SourceHost, value="-")
+      | groupBy([UserName, TargetHost, SystemType, RemoteAddressIP4, SourceHost], function=[count(as=Logons), max(@timestamp, as=LastSeen)], limit=max)
+      | case { SystemType="Domain Controller" | Status := "🔴 DC"; SystemType="Workstation" | Status := "🟠 admin on client"; * | Status := "🟢 server" }
+      | sort(Logons, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[UserName, User], [RemoteAddressIP4, SourceIP]])
+      | table([Status, User, TargetHost, SystemType, SourceIP, SourceHost, Logons, LastSeen], sortby=Logons, order=desc, limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  cr-sankey:
+    x: 0
+    y: 24
+    width: 6
+    height: 8
+    title: Admin accounts and their target systems
+    description: Flow from admin account to target system; width = number of sessions.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 UserIsAdmin=1
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | sankey(source=UserName, target=ComputerName)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: sankey
+    type: query
+  cr-admintrend:
+    x: 6
+    y: 24
+    width: 6
+    height: 8
+    title: Privileged sessions over time
+    description: Top 10 admin accounts.
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10 UserIsAdmin=1
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | timeChart(series=UserName, function=count(), limit=10)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  cr-servers:
+    x: 0
+    y: 32
+    width: 12
+    height: 8
+    title: RDP usage per server and domain controller
+    description: 'Per target system: logons, accounts, sources and number of privileged sessions.'
+    queryString: |-
+      #event_simpleName=UserLogon event_platform=Win LogonType=10
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(UserName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4) | KUser := lower(UserName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | match(file="aid_master_main.csv", field=aid, include=[ProductType], strict=false)
+      | case { ProductType=2 | SystemType := "Domain Controller"; ProductType=3 | SystemType := "Server"; ProductType=1 | SystemType := "Workstation"; * | SystemType := "Unknown" }
+      | ProductType=/^(2|3)$/
+      | case { UserIsAdmin=1 | A := 1; * | A := 0 }
+      | groupBy([ComputerName, SystemType], function=[count(as=Logons), count(UserName, distinct=true, as=Users), count(RemoteAddressIP4, distinct=true, as=Sources), sum(A, as=AdminSessions), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Logons, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=ComputerName, as=TargetHost)
+      | table([TargetHost, SystemType, Logons, Users, Sources, AdminSessions, LastSeen], sortby=Logons, order=desc, limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  id-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 6
+    title: What the domain controller knows about RDP
+    description: ''
+    type: note
+    text: |-
+      At the domain controller, Falcon Identity Protection sees every request for a Kerberos ticket for the service `TERMSRV/<target>` – the moment an account opens an RDP connection to a target. This adds **targets without a Falcon sensor** and the **source system with its host name** to the EDR view.
+
+      **How to read it:** 🟢 *issued* = ticket granted, the RDP connection was set up. 🔴 *denied* = the DC could not issue a ticket. The most common harmless reason: the target was addressed by **IP address** instead of by name (no SPN, fallback to NTLM), or a local account was used. Denied requests for real host names, or for many different targets from one source, point to reconnaissance instead. Tickets are cached – the numbers are therefore lower than the logons in section 2.
+
+      **Exclusions here:** *Exclude systems* is matched against the target as written in the SPN (often the FQDN), the source host name and the source IP – use a wildcard such as `ts01*` to catch FQDNs. Denied requests usually carry no source IP.
+
+      Without Identity Protection in the tenant this section stays empty.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  id-req:
+    x: 0
+    y: 6
+    width: 3
+    height: 3
+    title: RDP tickets issued
+    description: Kerberos service tickets for TERMSRV.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i #event_simpleName=ActiveDirectoryServiceAccessRequest
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | sum(AggregationActivityCount, as=Tickets)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  id-failkpi:
+    x: 3
+    y: 6
+    width: 3
+    height: 3
+    title: RDP tickets denied
+    description: Denied ticket requests for TERMSRV.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i #event_simpleName=ActiveDirectoryServiceAccessRequestFailure
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | sum(AggregationActivityCount, as=Denied)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  id-users:
+    x: 6
+    y: 6
+    width: 3
+    height: 3
+    title: Accounts
+    description: Accounts with TERMSRV requests.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | count(SourceAccountSamAccountName, distinct=true, as=Accounts)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  id-targets:
+    x: 9
+    y: 6
+    width: 3
+    height: 3
+    title: Targets
+    description: Distinct RDP targets from the Kerberos view.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | Target := lower(Target)
+      | count(Target, distinct=true, as=Targets)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  id-trend:
+    x: 0
+    y: 9
+    width: 6
+    height: 6
+    title: TERMSRV requests over time
+    description: Issued vs. denied.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | case { #event_simpleName=ActiveDirectoryServiceAccessRequestFailure | Result := "Denied"; * | Result := "Issued" }
+      | timeChart(series=Result, function=count())
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  id-toptargets:
+    x: 6
+    y: 9
+    width: 6
+    height: 6
+    title: RDP targets from the Kerberos view
+    description: Including targets without a Falcon sensor.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | Target := lower(Target)
+      | groupBy([Target], function=[sum(AggregationActivityCount, as=Tickets), count(SourceAccountSamAccountName, distinct=true, as=Accounts), count(SourceEndpointHostName, distinct=true, as=SourceHosts)], limit=max)
+      | sort(Tickets, order=desc, limit=50)
+      | table([Target, Tickets, Accounts, SourceHosts], sortby=Tickets, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  id-table:
+    x: 0
+    y: 15
+    width: 12
+    height: 8
+    title: 'RDP connection setup: account, source system, target'
+    description: Newest first.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | default(field=SourceEndpointAddressIP4, value="-")
+      | case { #event_simpleName=ActiveDirectoryServiceAccessRequestFailure | Result := "🔴 denied"; KerberosAnomaly>0 | Result := "🟠 Kerberos anomaly"; * | Result := "🟢 issued" }
+      | groupBy([SourceAccountSamAccountName, SourceEndpointHostName, SourceEndpointAddressIP4, Target, Result], function=[sum(AggregationActivityCount, as=Tickets), max(@timestamp, as=LastSeen)], limit=max)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[SourceAccountSamAccountName, User], [SourceEndpointHostName, SourceHost], [SourceEndpointAddressIP4, SourceIP]])
+      | table([Result, User, SourceHost, SourceIP, Target, Tickets, LastSeen], sortby=LastSeen, order=desc, limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  id-fail:
+    x: 0
+    y: 23
+    width: 12
+    height: 7
+    title: Denied RDP ticket requests
+    description: With a note on whether the target was addressed by IP.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryServiceAccessRequest(Failure)?$/ TargetServiceAccessIdentifier=/^termsrv\//i #event_simpleName=ActiveDirectoryServiceAccessRequestFailure
+      | regex("^[^/]+/(?<Target>.+)$", field=TargetServiceAccessIdentifier, strict=false)
+      | XSys := ?{exclude_system="-"} | XUsr := ?{exclude_user="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(Target, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointHostName, values=?{exclude_system="-"}, ignoreCase=true) | !in(SourceEndpointAddressIP4, values=?{exclude_system="-"}) }
+      | case { XUsr=/^\s*(\*|-|none)?\s*$/i; !in(SourceAccountSamAccountName, values=?{exclude_user="-"}, ignoreCase=true) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys) | XUsr := format(",%s,", field=XUsr) | XUsr := replace(" *, *", with=",", field=XUsr) | XUsr := lower(XUsr)
+      | KHost := lower(Target) | KHost := format(",%s,", field=KHost) | KLocal := lower(SourceEndpointHostName) | KLocal := format(",%s,", field=KLocal) | KRemote := format(",%s,", field=SourceEndpointAddressIP4) | KUser := lower(SourceAccountSamAccountName) | KUser := format(",%s,", field=KUser)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote) | !text:contains(string=XUsr, substring=KUser)
+      | default(field=AggregationActivityCount, value=1)
+      | default(field=SourceEndpointHostName, value="-")
+      | case { Target=/^[0-9.]+$/ | Note := "Target addressed by IP (no SPN, NTLM fallback)"; * | Note := "Unknown SPN or access denied" }
+      | groupBy([SourceAccountSamAccountName, SourceEndpointHostName, Target, Note, ComputerName], function=[sum(AggregationActivityCount, as=Attempts), max(@timestamp, as=LastSeen)], limit=max)
+      | sort(Attempts, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[SourceAccountSamAccountName, User], [SourceEndpointHostName, SourceHost], [ComputerName, DomainController]])
+      | table([User, SourceHost, Target, Note, Attempts, DomainController, LastSeen], sortby=Attempts, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  net-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 6
+    title: Port 3389 and RDP-related commands
+    description: ''
+    type: note
+    text: |-
+      This section looks below the logon, at the network: which systems accept connections on port 3389, who opens them – and with which process.
+
+      **How to read it:** Inbound connections from **external** addresses mean that RDP is reachable from the internet; outbound connections to external addresses are RDP sessions to the outside (service providers, but also data exfiltration). In *Processes with connections to port 3389*, `mstsc.exe` is the normal case; the Falcon sensor itself (network scan, Identity Protection) and monitoring tools are expected, everything else – script interpreters, unknown binaries – deserves a look. A system with a very large number of targets on 3389 is scanning.
+
+      The last table shows commands that switch RDP on, switch its hardening off or take over sessions (`tscon`, `mstsc /shadow`, registry switches such as `fDenyTSConnections`, firewall rules, the Remote Desktop Users group).
+
+      **Exclusions here:** *Exclude systems* is matched against the name of the reporting host and both IP addresses of the connection. The command table ignores the exclusion parameters.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  net-inext-kpi:
+    x: 0
+    y: 6
+    width: 3
+    height: 3
+    title: Inbound 3389 from external
+    description: 'Accepted connections from external addresses. Expected value: 0.'
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win LocalPort=3389 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | count(as=Inbound)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  net-outext-kpi:
+    x: 3
+    y: 6
+    width: 3
+    height: 3
+    title: Outbound 3389 to external
+    description: RDP connections to external addresses.
+    queryString: |-
+      #event_simpleName=NetworkConnectIP4 event_platform=Win RemotePort=3389 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | count(as=Outbound)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  net-listen-kpi:
+    x: 6
+    y: 6
+    width: 3
+    height: 3
+    title: Systems with inbound RDP
+    description: Systems that accepted connections on 3389 in the time range.
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win LocalPort=3389
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | count(aid, distinct=true, as=Systems)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  net-clients-kpi:
+    x: 9
+    y: 6
+    width: 3
+    height: 3
+    title: Systems with outbound RDP
+    description: Systems that opened connections to port 3389.
+    queryString: |-
+      #event_simpleName=NetworkConnectIP4 event_platform=Win RemotePort=3389
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | count(aid, distinct=true, as=Systems)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  net-trend:
+    x: 0
+    y: 9
+    width: 12
+    height: 5
+    title: Connections on port 3389 over time
+    description: Inbound and outbound.
+    queryString: |-
+      #event_simpleName=/^(NetworkConnectIP4|NetworkReceiveAcceptIP4)$/ event_platform=Win
+      | case { #event_simpleName=NetworkConnectIP4 RemotePort=3389 | Direction := "Outbound (client)"; #event_simpleName=NetworkReceiveAcceptIP4 LocalPort=3389 | Direction := "Inbound (server)" }
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | timeChart(series=Direction, function=count())
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  net-inext:
+    x: 0
+    y: 14
+    width: 6
+    height: 7
+    title: Inbound RDP connections from external addresses
+    description: Target system, source address and country.
+    queryString: |-
+      #event_simpleName=NetworkReceiveAcceptIP4 event_platform=Win LocalPort=3389 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | groupBy([ComputerName, LocalAddressIP4, RemoteAddressIP4], function=[count(as=Connections), max(@timestamp, as=LastSeen)], limit=max)
+      | ipLocation(RemoteAddressIP4)
+      | default(field=RemoteAddressIP4.country, value="-")
+      | sort(Connections, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[ComputerName, TargetHost], [LocalAddressIP4, TargetIP], [RemoteAddressIP4.country, Country], [RemoteAddressIP4, SourceIP]])
+      | table([TargetHost, TargetIP, SourceIP, Country, Connections, LastSeen], sortby=Connections, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  net-outext:
+    x: 6
+    y: 14
+    width: 6
+    height: 7
+    title: Outbound RDP connections to external addresses
+    description: Source system, process, target, country and provider.
+    queryString: |-
+      #event_simpleName=NetworkConnectIP4 event_platform=Win RemotePort=3389 RemoteAddressIP4=*
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | !cidr(RemoteAddressIP4, subnet=["10.0.0.0/8","172.16.0.0/12","192.168.0.0/16","127.0.0.0/8","169.254.0.0/16","100.64.0.0/10"])
+      | default(field=ContextBaseFileName, value="-")
+      | groupBy([ComputerName, ContextBaseFileName, RemoteAddressIP4], function=[count(as=Connections), max(@timestamp, as=LastSeen)], limit=max)
+      | ipLocation(RemoteAddressIP4)
+      | asn(RemoteAddressIP4)
+      | default(field=RemoteAddressIP4.country, value="-") | default(field=RemoteAddressIP4.org, value="-")
+      | sort(Connections, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[ComputerName, SourceHost], [ContextBaseFileName, Process], [RemoteAddressIP4.country, Country], [RemoteAddressIP4.org, Provider], [RemoteAddressIP4, TargetIP]])
+      | table([SourceHost, Process, TargetIP, Country, Provider, Connections, LastSeen], sortby=Connections, order=desc, limit=100)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  net-proc:
+    x: 0
+    y: 21
+    width: 6
+    height: 7
+    title: Processes with connections to port 3389
+    description: Which programs talk to RDP ports.
+    queryString: |-
+      #event_simpleName=NetworkConnectIP4 event_platform=Win RemotePort=3389
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | default(field=ContextBaseFileName, value="-")
+      | groupBy([ContextBaseFileName], function=[count(as=Connections), count(aid, distinct=true, as=Systems), count(RemoteAddressIP4, distinct=true, as=Targets)], limit=max)
+      | case { ContextBaseFileName=/^(mstsc\.exe|msrdc\.exe|-)$/i | Status := "🟢 RDP client"; ContextBaseFileName=/^CSFalcon/i | Status := "🟢 Falcon sensor (scan / identity)"; * | Status := "🟠 review" }
+      | sort(Connections, order=desc, limit=50)
+      | rename(field=ContextBaseFileName, as=Process)
+      | table([Status, Process, Connections, Systems, Targets], sortby=Connections, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  net-scan:
+    x: 6
+    y: 21
+    width: 6
+    height: 7
+    title: Systems with many RDP targets (scan indicator)
+    description: At least 5 distinct targets on 3389. 🟠 from 10, 🔴 from 25.
+    queryString: |-
+      #event_simpleName=NetworkConnectIP4 event_platform=Win RemotePort=3389
+      | XSys := ?{exclude_system="-"}
+      | case { XSys=/^\s*(\*|-|none)?\s*$/i; !in(ComputerName, values=?{exclude_system="-"}, ignoreCase=true) | !in(LocalAddressIP4, values=?{exclude_system="-"}) | !in(RemoteAddressIP4, values=?{exclude_system="-"}) }
+      | XSys := format(",%s,", field=XSys) | XSys := replace(" *, *", with=",", field=XSys) | XSys := lower(XSys)
+      | KHost := lower(ComputerName) | KHost := format(",%s,", field=KHost) | KLocal := format(",%s,", field=LocalAddressIP4) | KRemote := format(",%s,", field=RemoteAddressIP4)
+      | !text:contains(string=XSys, substring=KHost) | !text:contains(string=XSys, substring=KLocal) | !text:contains(string=XSys, substring=KRemote)
+      | default(field=ContextBaseFileName, value="-")
+      | groupBy([ComputerName, ContextBaseFileName], function=[count(RemoteAddressIP4, distinct=true, as=Targets), count(as=Connections), max(@timestamp, as=LastSeen)], limit=max)
+      | test(Targets >= 5)
+      | case { ContextBaseFileName=/^CSFalcon/i | Status := "🟢 Falcon sensor (scan / identity)"; test(Targets >= 25) | Status := "🔴 suspected scan"; test(Targets >= 10) | Status := "🟠 broad"; * | Status := "🟢 moderate" }
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastSeen, timezone=?{timezone="Europe/Berlin"})
+      | rename(field=[[ComputerName, SourceHost], [ContextBaseFileName, Process]])
+      | table([Status, SourceHost, Process, Targets, Connections, LastSeen], sortby=Targets, order=desc, limit=50)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  net-cmd:
+    x: 0
+    y: 28
+    width: 12
+    height: 8
+    title: RDP-related commands
+    description: Enablement, configuration change, session takeover. Newest first. Not affected by the exclusion parameters.
+    queryString: |-
+      #event_simpleName=ProcessRollup2 event_platform=Win
+      | case {
+          FileName=/^tscon\.exe$/i | Category := "Session takeover (tscon)";
+          FileName=/^mstsc\.exe$/i CommandLine=/\/(shadow|restrictedadmin|remoteguard)/i | Category := "mstsc shadow / RestrictedAdmin";
+          CommandLine=/fDenyTSConnections|fSingleSessionPerUser|fAllowToGetHelp|DisableRestrictedAdmin|Terminal Server.{0,40}(UserAuthentication|SecurityLayer|PortNumber)/i | Category := "RDP configuration changed";
+          FileName=/^netsh\.exe$/i CommandLine=/3389|remote desktop|remotedesktop/i | Category := "Firewall rule for RDP";
+          FileName=/^net1?\.exe$/i CommandLine=/Remote Desktop Users|Remotedesktopbenutzer/i | Category := "Remote Desktop Users group";
+          CommandLine=/Enable-NetFirewallRule.{0,80}(RemoteDesktop|Remote Desktop)|Set-RDPConfig|sethc\.exe.{0,60}Debugger|utilman\.exe.{0,60}Debugger/i | Category := "RDP enablement / backdoor" }
+      | Time := formatTime("%Y-%m-%d %H:%M:%S", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | default(field=UserName, value="-") | default(field=ParentBaseFileName, value="-")
+      | rename(field=[[ComputerName, Host], [UserName, User], [ParentBaseFileName, ParentProcess]])
+      | table([Time, Category, Host, User, ParentProcess, CommandLine], limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+$schema: https://schemas.humio.com/dashboard/v0.17.0

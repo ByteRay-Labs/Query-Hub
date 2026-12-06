@@ -1,0 +1,48 @@
+# CQL Hub dashboard metadata. Allowed values: see dashboards/README.md
+
+name: "RDP Security"
+description: "Shows who logs on where and when over RDP, failed and unusual logons, admin and domain controller sessions, plus the Kerberos and port 3389 view. Known systems and users can be excluded by parameter."
+author: "ByteRay GmbH"
+
+tags:
+  - "Monitoring"
+  - "Hunting"
+log_sources:
+  - "Endpoint"
+  - "Identity"
+cs_required_modules:
+  - "Insight"
+  - "Identity"
+mitre_ids:
+  - "T1021.001"
+  - "T1110.001"
+  - "T1110.003"
+  - "T1078"
+  - "T1133"
+  - "T1563.002"
+  - "T1572"
+  - "T1046"
+
+requirements:
+  - "Lookup file aid_master_main.csv (built into Falcon Next-Gen SIEM)"
+
+explanation: |
+  **Section 1 · Overview** answers how much RDP there is: logons, users, targets, sources, failures, admin sessions, logons from external IPs and to domain controllers.
+
+  **Section 2 · Who logs on where and when** is the logbook: latest logons, user–target matrix, source systems, session duration and a weekday/hour heat map.
+
+  **Section 3 · Failed logons** decodes the failure reasons and flags brute force, password spraying and failures followed by success.
+
+  **Section 4 · Unusual connections** lists external and loopback sources, local accounts, off-hours logons, one source to many targets and RDP to workstations.
+
+  **Section 5 · First-time connections** shows account–target pairs first seen in the last 48 hours of a fixed 30-day range.
+
+  **Section 6 · Critical systems and privileged accounts** covers RDP to domain controllers and servers and all admin sessions.
+
+  **Section 7 · Identity Protection** adds the `TERMSRV` Kerberos ticket requests, including targets without a sensor.
+
+  **Section 8 · RDP network and attack surface** shows port 3389 connections, the processes behind them and RDP-related commands.
+
+  **Telemetry needed:** `UserLogon`, `UserLogonFailed2`, `UserLogoff` (`LogonType=10`), `NetworkConnectIP4`, `NetworkReceiveAcceptIP4` and `ProcessRollup2` from the Falcon sensor on Windows; `ActiveDirectoryServiceAccessRequest` from Falcon Identity Protection for section 7 only.
+
+  **Tuning:** Use the `exclude_system` and `exclude_user` parameters (one wildcard value or a comma-separated list; default `-` excludes nothing) to hide terminal server farms, jump hosts and service accounts, and set `timezone` (IANA name). The thresholds for fan-out, spraying and scan flags are in the widget queries.
