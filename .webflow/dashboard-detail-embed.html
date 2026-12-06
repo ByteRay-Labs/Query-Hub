@@ -1,0 +1,74 @@
+<style>
+#cqd-bg{background:
+ radial-gradient(60% 50% at 85% -10%,rgba(108,88,141,.55),transparent 70%),
+ radial-gradient(45% 40% at -10% 90%,rgba(224,131,92,.28),transparent 70%)}
+.cqh-head{background:transparent;border-bottom-color:transparent;transition:background .25s,border-color .25s,backdrop-filter .25s}
+.cqh-head.cqh-stuck{background:rgba(10,10,11,.9);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-bottom-color:rgba(255,255,255,.08)}
+.cqh-navlink:hover,.cqh-crumb:hover{color:#fff}
+.cqh-help:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(0,0,0,.35)}
+.cqd-btn:hover{background-color:rgba(255,255,255,.12);transform:translateY(-1px)}
+.cqd-btn-solid:hover{background-color:#fff}
+.cqd-rcard:hover{border-color:rgba(255,255,255,.28);background-color:rgba(255,255,255,.06)}
+.cqd-b.w-dyn-bind-empty,.cqd-facts>div.cqd-empty{display:none}
+.cqd-facts>div:nth-child(6),.cqd-facts>div:nth-child(7){grid-column:1/-1}
+.cqd-inl-folder::after,.cqd-inl-date::before{content:" "}
+.cqd-related>.w-dyn-list,.cqd-related .w-dyn-items{display:contents}
+.cqd-related .w-dyn-empty{grid-column:1/-1;padding:18px;color:rgba(255,255,255,.4);font-size:.9rem;border:1px dashed rgba(255,255,255,.12);border-radius:12px}
+.cqd-rt h3{margin:34px 0 10px;color:#fff;font-size:1.05rem;font-weight:600;letter-spacing:.02em;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.cqd-rt h4{margin:22px 0 4px;color:#fff;font-size:1rem;font-weight:600}
+.cqd-rt h4+p{margin:0 0 8px}
+.cqd-rt h4+p em{display:inline-block;font-style:normal;background:rgba(255,255,255,.06);color:rgba(191,175,219,.9);font-size:.6875rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;border:1px solid rgba(255,255,255,.1);border-radius:6px;padding:3px 8px}
+.cqd-rt blockquote{margin:8px 0 14px;padding:12px 16px;border-left:3px solid rgba(162,183,159,.6);background:rgba(255,255,255,.03);border-radius:0 10px 10px 0;color:rgba(255,255,255,.65);font-size:.95rem;line-height:1.6}
+.cqd-rt pre{position:relative;margin:0 0 6px;padding:18px 20px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:#0b0b0c;color:#e8e8ea;font-size:.85rem;line-height:1.65;white-space:pre;overflow-x:auto}
+.cqd-rt pre code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:none;padding:0;color:inherit}
+.cqd-rt p code,.cqh-ddesc-p code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em;background:rgba(255,255,255,.08);border-radius:4px;padding:1px 5px}
+.cqd-rt strong{color:#fff}
+.cqd-rt a{color:#fff;text-decoration:underline}
+.cqd-prewrap{position:relative}
+.cqd-pcopy{position:absolute;top:10px;right:10px;z-index:2;box-sizing:border-box;display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:6px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);color:rgba(255,255,255,.75);font:600 .6875rem/1 inherit;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;transition:all .15s}
+.cqd-pcopy:hover{background:rgba(255,255,255,.14);color:#fff}
+.cqd-pcopy[data-done="1"]{color:#8fdca8;border-color:rgba(143,220,168,.45)}
+.cqd-copyyaml{cursor:pointer}
+.cqd-rt p{margin:0 0 12px}
+.cqd-rcard-d{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.cqd-rcard-m{display:block}
+@media screen and (max-width:767px){.cqh-dmain{padding-top:40px}.cqh-dh1{font-size:1.8rem}}
+</style>
+<script>
+(function(){
+function init(){
+ var h=document.querySelector('.cqh-head');
+ function hg(){if(h)h.classList.toggle('cqh-stuck',window.scrollY>4)}
+ window.addEventListener('scroll',hg,{passive:true});hg();
+ // hide empty badges + facts
+ Array.prototype.forEach.call(document.querySelectorAll('.cqd-b'),function(b){if(!b.textContent.trim())b.style.display='none'});
+ Array.prototype.forEach.call(document.querySelectorAll('.cqd-facts>div'),function(f){var d=f.querySelector('.cqd-dd');if(d&&!d.textContent.trim())f.classList.add('cqd-empty')});
+ // date format
+ var dt=document.querySelector('.cqd-inl-date');
+ if(dt){var DE={Januar:'Jan',Februar:'Feb',M\u00e4rz:'Mar',April:'Apr',Mai:'May',Juni:'Jun',Juli:'Jul',August:'Aug',September:'Sep',Oktober:'Oct',November:'Nov',Dezember:'Dec'};var t=dt.textContent.trim();if(/^\d{4}-\d{2}-\d{2}/.test(t)){var p=t.slice(0,10).split('-');var m=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];dt.textContent=m[+p[1]-1]+' '+(+p[2])+', '+p[0]}else{dt.textContent=t.replace(/^(\S+)/,function(w){return DE[w]||w})}}
+ // schematic caption only when flagged (visibility binding handles SSR; keep as safety)
+ function copyText(t){if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t);var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.top='-1000px';document.body.appendChild(a);a.select();try{document.execCommand('copy')}catch(e){}document.body.removeChild(a);return Promise.resolve()}
+ function flash(b,txt){var o=b.textContent;b.textContent=txt||'Copied';b.setAttribute('data-done','1');setTimeout(function(){b.textContent=o;b.removeAttribute('data-done')},1400)}
+ // per-widget copy buttons
+ Array.prototype.forEach.call(document.querySelectorAll('#cqd-widgets-rt pre'),function(pre){
+  if(pre.parentNode.classList.contains('cqd-prewrap'))return;
+  var w=document.createElement('div');w.className='cqd-prewrap';pre.parentNode.insertBefore(w,pre);w.appendChild(pre);
+  var b=document.createElement('button');b.type='button';b.className='cqd-pcopy';b.textContent='Copy';
+  b.addEventListener('click',function(){copyText(pre.textContent.replace(/\s+$/,'')).then(function(){flash(b)})});
+  w.appendChild(b);
+ });
+ // copy YAML button next to download
+ var dl=document.getElementById('cqd-dl');
+ if(dl&&dl.getAttribute('href')&&!document.getElementById('cqd-copyyaml')){
+  var cb=document.createElement('a');cb.id='cqd-copyyaml';cb.className='cqd-btn cqd-copyyaml';cb.textContent='Copy YAML';cb.setAttribute('role','button');
+  cb.addEventListener('click',function(e){e.preventDefault();fetch(dl.getAttribute('href')).then(function(r){return r.text()}).then(function(t){copyText(t).then(function(){flash(cb,'Copied, paste into Import template')})}).catch(function(){flash(cb,'Open the download instead')})});
+  dl.parentNode.insertBefore(cb,dl.nextSibling);
+  dl.setAttribute('download','');
+ }
+ // MITRE chips -> links
+ var mb=document.querySelector('.cqd-b-mitre');
+ if(mb&&mb.textContent.trim()){var ids=mb.textContent.split(',');mb.innerHTML=ids.map(function(id){id=id.trim();if(!id)return'';var u='https://attack.mitre.org/techniques/'+id.replace('.','/')+'/';return '<a href="'+u+'" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">'+id+'</a>'}).join(', ')}
+}
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',init)}else{init()}
+})();
+</script>
