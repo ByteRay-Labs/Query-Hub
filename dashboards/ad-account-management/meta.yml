@@ -1,0 +1,36 @@
+# CQL Hub dashboard metadata. Allowed values: see dashboards/README.md
+
+name: "AD Account Management"
+description: "Shows who creates, changes, locks and deletes Active Directory accounts and group memberships, based on the domain controller audit events forwarded by Falcon Identity Protection."
+author: "ByteRay GmbH"
+
+tags:
+  - "Monitoring"
+log_sources:
+  - "Identity"
+  - "Endpoint"
+cs_required_modules:
+  - "Identity"
+  - "Insight"
+mitre_ids:
+  - "T1136.002"
+  - "T1136.001"
+  - "T1098"
+  - "T1531"
+
+explanation: |
+  **Section 1 · Overview** answers how much account management happened in the time range: tiles for created and disabled accounts, lockouts and admin password resets, plus all audit actions per day.
+
+  **Section 2 · Account creation** answers when accounts were created and by whom. The creator comes from audit event 4720; accounts seen only by Identity Protection appear as `creator unknown`.
+
+  **Section 3 · Account lifecycle and passwords** lists enable, disable, unlock, delete and reset actions with the actor, and lockouts with the system that triggered them.
+
+  **Section 4 · Group memberships** shows who was added to or removed from which group; privileged groups are flagged by name.
+
+  **Section 5 · Who administers AD** breaks actions down per actor, account class and source IP.
+
+  **Section 6 · Local accounts on endpoints** shows local accounts created or deleted on Windows and Linux hosts.
+
+  **Telemetry needed:** `ActiveDirectoryAudit*` and `ActiveDirectoryAccount*` from Falcon Identity Protection with a sensor on the domain controllers; `UserAccountCreated`, `UserAccountDeleted`, `UserAccountAddedToGroup` from the Falcon sensor.
+
+  **Tuning:** Adjust the admin naming pattern on `PerformedByAccountObjectName` in section 5, the privileged-group pattern in section 4, and the business hours and `Europe/Berlin` time zone in section 2. Exclude noisy service accounts on `PerformedOnAccountName` in the lockout widget.

@@ -1,0 +1,761 @@
+name: ByteRay-AD-Account-Management-EN
+description: 'Active Directory user account management, customer-neutral: account creation and creators, account lifecycle, passwords, group memberships, administrators. Prerequisite: Falcon Identity Protection with a sensor on the domain controllers (ActiveDirectoryAudit*/ActiveDirectoryAccount*); section 6 uses Falcon sensor events (UserAccount*). As of 2026-12-06'
+labels:
+- ByteRay
+- Active Directory
+- Identity
+timeSelector: {}
+sharedTimeInterval:
+  enabled: true
+  isLive: false
+  start: 30d
+updateFrequency: never
+parameters: {}
+sections:
+  overview:
+    title: 1 · Overview
+    collapsed: false
+    widgetIds:
+    - ov-intro
+    - ov-created
+    - ov-disabled
+    - ov-lockouts
+    - ov-resets
+    - ov-timeline
+    - ov-actions
+    order: 0
+  creation:
+    title: '2 · Account creation: when and by whom'
+    collapsed: false
+    widgetIds:
+    - cr-intro
+    - cr-table
+    - cr-top
+    - cr-time
+    - cr-followup
+    order: 1
+  lifecycle:
+    title: 3 · Account lifecycle and passwords
+    collapsed: false
+    widgetIds:
+    - lc-intro
+    - lc-table
+    - lc-lockouts
+    - lc-pwtime
+    - lc-itp
+    - lc-pwtype
+    order: 2
+  groups:
+    title: 4 · Group memberships
+    collapsed: false
+    widgetIds:
+    - gr-intro
+    - gr-table
+    - gr-top
+    - gr-time
+    order: 3
+  admins:
+    title: 5 · Who administers AD
+    collapsed: false
+    widgetIds:
+    - ad-intro
+    - ad-table
+    - ad-time
+    - ad-tier
+    - ad-src
+    order: 4
+  local:
+    title: 6 · Local accounts on endpoints
+    collapsed: false
+    widgetIds:
+    - lo-intro
+    - lo-table
+    - lo-time
+    - lo-groups
+    order: 5
+widgets:
+  ov-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 5
+    title: What this dashboard shows
+    description: ''
+    type: note
+    text: |-
+      **Active Directory account management for all domains in the tenant.** It is based on the domain controller audit events forwarded by Falcon Identity Protection (`ActiveDirectoryAudit*`, equivalent to Windows Security events 4720–4781). Only these events carry the **actor** (`PerformedByAccountObjectName`), i.e. who made a change.
+
+      The tiles count the key operations in the selected time range; the chart below shows all account management actions per day. The default range is 30 days; how far back the data goes depends on the tenant's retention.
+
+      **Prerequisite:** Falcon Identity Protection with a sensor on the domain controllers. If sections 1 to 5 all stay empty, no AD audit events are arriving in the tenant.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ov-created:
+    x: 0
+    y: 5
+    width: 3
+    height: 3
+    title: Newly created AD accounts
+    description: Unique newly created accounts (audit event 4720 and Identity Protection detection, counted once per SID).
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAccountCreated OR (#event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720)
+      | Sid := coalesce([AccountObjectSid, PerformedOnAccountObjectSid])
+      | Account := coalesce([SamAccountName, PerformedOnAccountName])
+      | Domain := coalesce([PerformedOnAccountDomain, AccountDomain])
+      | Domain := upper(Domain)
+      | groupBy([Sid], function=[min(@timestamp, as=CreatedAt), selectLast([Account, Domain, PerformedByAccountObjectName, TargetDomainControllerHostName, SourceEndpointHostName, SourceEndpointAddressIP4])], limit=5000)
+      | default(field=PerformedByAccountObjectName, value="unknown")
+      | Creator := PerformedByAccountObjectName
+      | count(as=Accounts)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-disabled:
+    x: 3
+    y: 5
+    width: 3
+    height: 3
+    title: Disabled accounts
+    description: Audit event 4725.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4725
+      | count(as=Disabled)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-lockouts:
+    x: 6
+    y: 5
+    width: 3
+    height: 3
+    title: Account lockouts
+    description: Audit event 4740, triggered by too many failed logons.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4740
+      | count(as=Lockouts)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-resets:
+    x: 9
+    y: 5
+    width: 3
+    height: 3
+    title: Password resets by admins
+    description: 'Audit event 4724: another account sets the password.'
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditPasswordModificationAttempt EtwEventId=4724
+      | count(as=Resets)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-timeline:
+    x: 0
+    y: 8
+    width: 12
+    height: 6
+    title: Account management actions per day
+    description: All audit actions by type, daily resolution.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt|GroupMemberModified|GroupModified)$/
+      | case {
+          EtwEventId=4720 | Action := "Account created";
+          EtwEventId=4722 | Action := "Account enabled";
+          EtwEventId=4725 | Action := "Account disabled";
+          EtwEventId=4726 | Action := "Account deleted";
+          EtwEventId=4738 | Action := "Account changed";
+          EtwEventId=4740 | Action := "Account locked out";
+          EtwEventId=4767 | Action := "Account unlocked";
+          EtwEventId=4781 | Action := "Account renamed";
+          EtwEventId=4723 | Action := "Password changed by user";
+          EtwEventId=4724 | Action := "Password reset by admin";
+          EtwEventId=/^(4728|4732|4756)$/ | Action := "Added to group";
+          EtwEventId=/^(4729|4733|4757)$/ | Action := "Removed from group";
+          EtwEventId=/^(4727|4731|4754)$/ | Action := "Group created";
+          EtwEventId=/^(4730|4734|4758)$/ | Action := "Group deleted";
+          * | Action := format("Other (event %s)", field=EtwEventId) }
+      | timeChart(series=Action, function=count(), span=1d, limit=15)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ov-actions:
+    x: 0
+    y: 14
+    width: 12
+    height: 7
+    title: Actions in the time range
+    description: Targets = affected accounts or groups, Actors = distinct accounts performing the action.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt|GroupMemberModified|GroupModified)$/
+      | case {
+          EtwEventId=4720 | Action := "Account created";
+          EtwEventId=4722 | Action := "Account enabled";
+          EtwEventId=4725 | Action := "Account disabled";
+          EtwEventId=4726 | Action := "Account deleted";
+          EtwEventId=4738 | Action := "Account changed";
+          EtwEventId=4740 | Action := "Account locked out";
+          EtwEventId=4767 | Action := "Account unlocked";
+          EtwEventId=4781 | Action := "Account renamed";
+          EtwEventId=4723 | Action := "Password changed by user";
+          EtwEventId=4724 | Action := "Password reset by admin";
+          EtwEventId=/^(4728|4732|4756)$/ | Action := "Added to group";
+          EtwEventId=/^(4729|4733|4757)$/ | Action := "Removed from group";
+          EtwEventId=/^(4727|4731|4754)$/ | Action := "Group created";
+          EtwEventId=/^(4730|4734|4758)$/ | Action := "Group deleted";
+          * | Action := format("Other (event %s)", field=EtwEventId) }
+      | groupBy([Action], function=[count(as=Count), count(PerformedOnAccountName, distinct=true, as=Targets), count(PerformedByAccountObjectName, distinct=true, as=Actors), max(@timestamp, as=Latest)])
+      | sort(Count, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | table([Action, Count, Targets, Actors, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  cr-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 4
+    title: How the creator is derived
+    description: ''
+    type: note
+    text: |-
+      Each row in the table is a newly created AD account. The **creator** comes from the domain controller's audit event 4720. Identity Protection also detects new accounts on its own (`ActiveDirectoryAccountCreated`), but without an actor. Both sources are merged by SID: if the audit event is missing, the account still appears, with status **🟠 creator unknown**.
+
+      Status **🟠** also flags accounts created on weekends or outside 07:00–19:00 (Europe/Berlin, hard-coded in the query). Source IP `127.0.0.1` means the creator was logged on directly at the DC.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  cr-table:
+    x: 0
+    y: 4
+    width: 12
+    height: 7
+    title: Newly created accounts
+    description: Newest first. Times in Europe/Berlin.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAccountCreated OR (#event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720)
+      | Sid := coalesce([AccountObjectSid, PerformedOnAccountObjectSid])
+      | Account := coalesce([SamAccountName, PerformedOnAccountName])
+      | Domain := coalesce([PerformedOnAccountDomain, AccountDomain])
+      | Domain := upper(Domain)
+      | groupBy([Sid], function=[min(@timestamp, as=CreatedAt), selectLast([Account, Domain, PerformedByAccountObjectName, TargetDomainControllerHostName, SourceEndpointHostName, SourceEndpointAddressIP4])], limit=5000)
+      | default(field=PerformedByAccountObjectName, value="unknown")
+      | Creator := PerformedByAccountObjectName
+      | default(field=[TargetDomainControllerHostName, SourceEndpointHostName, SourceEndpointAddressIP4], value="-")
+      | Hour := formatTime("%H", field=CreatedAt, timezone="Europe/Berlin")
+      | Weekday := formatTime("%a", field=CreatedAt, timezone="Europe/Berlin")
+      | case {
+          Creator="unknown" | Status := "🟠 creator unknown";
+          Weekday=/^(Sat|Sun|Sa|So)/ | Status := "🟠 weekend";
+          Hour=/^(0[0-6]|19|2[0-9])$/ | Status := "🟠 outside business hours";
+          * | Status := "🟢 business hours" }
+      | sort(CreatedAt, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=CreatedAt, timezone="Europe/Berlin")
+      | DC := TargetDomainControllerHostName | SourceHost := SourceEndpointHostName | SourceIP := SourceEndpointAddressIP4
+      | table([Status, Time, Account, Domain, Creator, DC, SourceHost, SourceIP, Sid], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  cr-top:
+    x: 0
+    y: 11
+    width: 6
+    height: 6
+    title: Who creates accounts
+    description: Number of accounts created per creator.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAccountCreated OR (#event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720)
+      | Sid := coalesce([AccountObjectSid, PerformedOnAccountObjectSid])
+      | Account := coalesce([SamAccountName, PerformedOnAccountName])
+      | Domain := coalesce([PerformedOnAccountDomain, AccountDomain])
+      | Domain := upper(Domain)
+      | groupBy([Sid], function=[min(@timestamp, as=CreatedAt), selectLast([Account, Domain, PerformedByAccountObjectName, TargetDomainControllerHostName, SourceEndpointHostName, SourceEndpointAddressIP4])], limit=5000)
+      | default(field=PerformedByAccountObjectName, value="unknown")
+      | Creator := PerformedByAccountObjectName
+      | groupBy([Creator], function=count(as=Accounts))
+      | sort(Accounts, order=desc, limit=15)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: bar-chart
+    type: query
+  cr-time:
+    x: 6
+    y: 11
+    width: 6
+    height: 6
+    title: Account creations per day by creator
+    description: Only creations with audit event 4720.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720
+      | Creator := PerformedByAccountObjectName
+      | timeChart(series=Creator, function=count(), span=1d, limit=10)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  cr-followup:
+    x: 0
+    y: 17
+    width: 12
+    height: 6
+    title: Group assignments for newly created accounts
+    description: Which groups new accounts were added to in the same time range, and by whom.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditGroupMemberModified EtwEventId=/^(4728|4732|4756)$/
+      | join(query={#event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720 | Account := PerformedOnAccountName | NewSid := PerformedOnAccountObjectSid | select([NewSid, Account])}, field=GroupMemberAccountObjectSid, key=NewSid, include=[Account], mode=inner)
+      | groupBy([Account], function=[count(as=Groups), collect([PerformedOnAccountName], limit=50), collect([PerformedByAccountObjectName], limit=5), min(@timestamp, as=First)])
+      | sort(First, order=desc, limit=100)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=First, timezone="Europe/Berlin")
+      | GroupNames := PerformedOnAccountName | Actor := PerformedByAccountObjectName
+      | table([Time, Account, Groups, Actor, GroupNames])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lc-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 4
+    title: Enable, disable, lock, passwords
+    description: ''
+    type: note
+    text: |-
+      The first table lists all administrative interventions on existing accounts: enabled, disabled, unlocked, deleted, renamed, changed, and password resets by someone else, each with the actor.
+
+      For **lockouts** (4740) the actor is always the DC itself; what matters is the system that triggered the lockout. Many lockouts of the same service or guest account from servers usually point to a stale stored password, not an attack. The last table shows state changes detected by Identity Protection (without an actor), including OU moves and renames.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  lc-table:
+    x: 0
+    y: 4
+    width: 12
+    height: 7
+    title: Administrative interventions on accounts
+    description: Events 4722, 4724, 4725, 4726, 4738, 4767, 4781. Newest first.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt)$/ EtwEventId=/^(4722|4724|4725|4726|4738|4767|4781)$/
+      | case {
+          EtwEventId=4720 | Action := "Account created";
+          EtwEventId=4722 | Action := "Account enabled";
+          EtwEventId=4725 | Action := "Account disabled";
+          EtwEventId=4726 | Action := "Account deleted";
+          EtwEventId=4738 | Action := "Account changed";
+          EtwEventId=4740 | Action := "Account locked out";
+          EtwEventId=4767 | Action := "Account unlocked";
+          EtwEventId=4781 | Action := "Account renamed";
+          EtwEventId=4723 | Action := "Password changed by user";
+          EtwEventId=4724 | Action := "Password reset by admin";
+          EtwEventId=/^(4728|4732|4756)$/ | Action := "Added to group";
+          EtwEventId=/^(4729|4733|4757)$/ | Action := "Removed from group";
+          EtwEventId=/^(4727|4731|4754)$/ | Action := "Group created";
+          EtwEventId=/^(4730|4734|4758)$/ | Action := "Group deleted";
+          * | Action := format("Other (event %s)", field=EtwEventId) }
+      | sort(@timestamp, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone="Europe/Berlin")
+      | Account := PerformedOnAccountName | Actor := PerformedByAccountObjectName | SourceIP := SourceEndpointAddressIP4 | DC := TargetDomainControllerHostName
+      | default(field=SourceIP, value="-")
+      | table([Time, Action, Account, Actor, SourceIP, DC], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lc-lockouts:
+    x: 0
+    y: 11
+    width: 6
+    height: 6
+    title: Locked-out accounts and triggering systems
+    description: 🔴 from 10, 🟠 from 3 lockouts in the time range.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4740
+      | Account := PerformedOnAccountName | CallerSystem := PerformedOnAccountDomain
+      | groupBy([Account], function=[count(as=Lockouts), collect([CallerSystem], limit=5), max(@timestamp, as=Latest)])
+      | case { test(Lockouts>=10) | Status := "🔴 frequent"; test(Lockouts>=3) | Status := "🟠 repeated"; * | Status := "🟢 occasional" }
+      | sort(Lockouts, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | table([Status, Account, Lockouts, CallerSystem, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lc-pwtime:
+    x: 6
+    y: 11
+    width: 6
+    height: 6
+    title: Password changes per day
+    description: Changed by user (4723) versus reset by admin (4724).
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditPasswordModificationAttempt
+      | case {
+          EtwEventId=4723 | Type := "Changed by user";
+          EtwEventId=4724 | Type := "Reset by admin";
+          * | Type := "Other" }
+      | timeChart(series=Type, function=count(), span=1d)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  lc-itp:
+    x: 0
+    y: 17
+    width: 8
+    height: 6
+    title: State changes detected by Identity Protection
+    description: ActiveDirectoryAccount* events, without an actor.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAccount(Created|Disabled|Enabled|Locked|Unlocked|NameUpdate|OuUpdate|PrivilegeUpdate|DepartmentUpdate)$/
+      | case {
+          #event_simpleName=ActiveDirectoryAccountCreated | Change := "Account created";
+          #event_simpleName=ActiveDirectoryAccountDisabled | Change := "Account disabled";
+          #event_simpleName=ActiveDirectoryAccountEnabled | Change := "Account enabled";
+          #event_simpleName=ActiveDirectoryAccountLocked | Change := "Account locked";
+          #event_simpleName=ActiveDirectoryAccountUnlocked | Change := "Account unlocked";
+          #event_simpleName=ActiveDirectoryAccountNameUpdate | Change := "Name changed";
+          #event_simpleName=ActiveDirectoryAccountOuUpdate | Change := "Moved to another OU";
+          #event_simpleName=ActiveDirectoryAccountPrivilegeUpdate | Change := "Privileges changed";
+          * | Change := "Department changed" }
+      | groupBy([Change], function=[count(as=Count), count(AccountObjectGuid, distinct=true, as=Accounts), collect([SamAccountName], limit=10), max(@timestamp, as=Latest)])
+      | sort(Count, order=desc, limit=20)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | SampleAccounts := SamAccountName
+      | table([Change, Count, Accounts, SampleAccounts, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lc-pwtype:
+    x: 8
+    y: 17
+    width: 4
+    height: 6
+    title: Password changes by account type
+    description: Computer accounts change their password automatically every 30 days.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAccountPasswordUpdate
+      | case {
+          SamAccountName=/\$$/ | AccountType := "Computer account";
+          * | AccountType := "User/service account" }
+      | groupBy([AccountType], function=count(as=PasswordChanges))
+    start: 30d
+    end: now
+    isLive: false
+    visualization: pie-chart
+    type: query
+  gr-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: Who was added or removed where
+    description: ''
+    type: note
+    text: |-
+      Changes to security groups (events 4728/4729 global, 4732/4733 local, 4756/4757 universal) with group, member and actor. **🔴 privileged** marks groups whose name suggests admin, operator or schema rights; these rows always deserve a second look. If the member shows only a SID, the account had just been created when it was added.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  gr-table:
+    x: 0
+    y: 3
+    width: 12
+    height: 8
+    title: Group membership changes
+    description: Newest first.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditGroupMemberModified
+      | case {
+          EtwEventId=/^(4728|4732|4756)$/ | Action := "➕ added";
+          EtwEventId=/^(4729|4733|4757)$/ | Action := "➖ removed";
+          * | Action := format("Event %s", field=EtwEventId) }
+      | Group := PerformedOnAccountName
+      | regex("^CN=(?<MemberCn>[^,]+)", field=GroupMemberAccountName, strict=false)
+      | Member := coalesce([MemberCn, GroupMemberAccountObjectSid])
+      | default(field=Member, value="-")
+      | case {
+          Group=/admin|operator|schema|richtlinien-ersteller|policy creator/i | Rating := "🔴 privileged";
+          * | Rating := "🟢 normal" }
+      | sort(@timestamp, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone="Europe/Berlin")
+      | Actor := PerformedByAccountObjectName | SourceIP := SourceEndpointAddressIP4 | DC := TargetDomainControllerHostName
+      | default(field=SourceIP, value="-")
+      | table([Rating, Time, Action, Group, Member, Actor, SourceIP, DC], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  gr-top:
+    x: 0
+    y: 11
+    width: 6
+    height: 6
+    title: Most frequently changed groups
+    description: Additions and removals combined.
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditGroupMemberModified
+      | case {
+          EtwEventId=/^(4728|4732|4756)$/ | Action := "➕ added";
+          EtwEventId=/^(4729|4733|4757)$/ | Action := "➖ removed";
+          * | Action := format("Event %s", field=EtwEventId) }
+      | Group := PerformedOnAccountName
+      | groupBy([Group], function=count(as=Changes))
+      | sort(Changes, order=desc, limit=15)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: bar-chart
+    type: query
+  gr-time:
+    x: 6
+    y: 11
+    width: 6
+    height: 6
+    title: Added and removed per day
+    description: ''
+    queryString: |-
+      #event_simpleName=ActiveDirectoryAuditGroupMemberModified
+      | case {
+          EtwEventId=/^(4728|4732|4756)$/ | Action := "➕ added";
+          EtwEventId=/^(4729|4733|4757)$/ | Action := "➖ removed";
+          * | Action := format("Event %s", field=EtwEventId) }
+      | Group := PerformedOnAccountName
+      | timeChart(series=Action, function=count(), span=1d)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ad-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 4
+    title: Actors, account classes and source systems
+    description: ''
+    type: note
+    text: |-
+      All accounts that performed account management actions in the time range, excluding machine accounts, lockouts and passwords changed by the user. The **account class** is derived from the name: tier prefixes such as `t0.` or `t1-` yield "Admin account T0/T1", common admin schemes (`adm.`, `-adm`, `da.`, `admin`) yield "Admin account (naming scheme)", everything else "Standard account". If the customer uses a different scheme, adjust the pattern in this section's queries. Where separate admin accounts are mandatory, a **standard account** as the actor is the anomaly to look for.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ad-table:
+    x: 0
+    y: 4
+    width: 12
+    height: 6
+    title: Actions per administrator
+    description: Creations, lifecycle interventions, password resets and group changes per actor.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt|GroupMemberModified|GroupModified)$/
+      | EtwEventId!=4723 | EtwEventId!=4740
+      | PerformedByAccountObjectName!=/\$$/
+      | regex("^(?<Tier>[tT][0-9])[-._]", field=PerformedByAccountObjectName, strict=false)
+      | case {
+          Tier=* | Tier := upper(Tier) | AccountClass := format("Admin account %s", field=Tier);
+          PerformedByAccountObjectName=/^(adm|da|ea|sa|a)[-._]|[-._](adm|da|a)$|admin/i | AccountClass := "Admin account (naming scheme)";
+          * | AccountClass := "Standard account" }
+      | case {
+          EtwEventId=4720 | Cat := "Creations";
+          EtwEventId=/^(4722|4725|4726|4738|4767|4781)$/ | Cat := "Lifecycle";
+          EtwEventId=4724 | Cat := "PwResets";
+          * | Cat := "Groups" }
+      | groupBy([PerformedByAccountObjectName, AccountClass], function=[
+          count(as=Total),
+          {Cat="Creations" | count(as=Creations)},
+          {Cat="Lifecycle" | count(as=Lifecycle)},
+          {Cat="PwResets" | count(as=PwResets)},
+          {Cat="Groups" | count(as=GroupChanges)},
+          count(PerformedOnAccountName, distinct=true, as=Targets),
+          collect([SourceEndpointAddressIP4], limit=5),
+          max(@timestamp, as=Latest)])
+      | sort(Total, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | Actor := PerformedByAccountObjectName | SourceIPs := SourceEndpointAddressIP4
+      | table([Actor, AccountClass, Total, Creations, Lifecycle, PwResets, GroupChanges, Targets, SourceIPs, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-time:
+    x: 0
+    y: 10
+    width: 8
+    height: 6
+    title: Admin activity per day
+    description: Actions per actor.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt|GroupMemberModified|GroupModified)$/
+      | EtwEventId!=4723 | EtwEventId!=4740
+      | PerformedByAccountObjectName!=/\$$/
+      | regex("^(?<Tier>[tT][0-9])[-._]", field=PerformedByAccountObjectName, strict=false)
+      | case {
+          Tier=* | Tier := upper(Tier) | AccountClass := format("Admin account %s", field=Tier);
+          PerformedByAccountObjectName=/^(adm|da|ea|sa|a)[-._]|[-._](adm|da|a)$|admin/i | AccountClass := "Admin account (naming scheme)";
+          * | AccountClass := "Standard account" }
+      | Actor := PerformedByAccountObjectName
+      | timeChart(series=Actor, function=count(), span=1d, limit=10)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ad-tier:
+    x: 8
+    y: 10
+    width: 4
+    height: 6
+    title: Actions by account class
+    description: ''
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt|GroupMemberModified|GroupModified)$/
+      | EtwEventId!=4723 | EtwEventId!=4740
+      | PerformedByAccountObjectName!=/\$$/
+      | regex("^(?<Tier>[tT][0-9])[-._]", field=PerformedByAccountObjectName, strict=false)
+      | case {
+          Tier=* | Tier := upper(Tier) | AccountClass := format("Admin account %s", field=Tier);
+          PerformedByAccountObjectName=/^(adm|da|ea|sa|a)[-._]|[-._](adm|da|a)$|admin/i | AccountClass := "Admin account (naming scheme)";
+          * | AccountClass := "Standard account" }
+      | groupBy([AccountClass], function=count(as=Actions))
+    start: 30d
+    end: now
+    isLive: false
+    visualization: pie-chart
+    type: query
+  ad-src:
+    x: 0
+    y: 16
+    width: 12
+    height: 6
+    title: Source systems of admin actions
+    description: The IP from which the change reached the DC.
+    queryString: |-
+      #event_simpleName=/^ActiveDirectoryAudit(UserModified|PasswordModificationAttempt|GroupMemberModified|GroupModified)$/
+      | EtwEventId!=4723 | EtwEventId!=4740
+      | PerformedByAccountObjectName!=/\$$/
+      | regex("^(?<Tier>[tT][0-9])[-._]", field=PerformedByAccountObjectName, strict=false)
+      | case {
+          Tier=* | Tier := upper(Tier) | AccountClass := format("Admin account %s", field=Tier);
+          PerformedByAccountObjectName=/^(adm|da|ea|sa|a)[-._]|[-._](adm|da|a)$|admin/i | AccountClass := "Admin account (naming scheme)";
+          * | AccountClass := "Standard account" }
+      | SourceIP := SourceEndpointAddressIP4
+      | default(field=SourceIP, value="unknown")
+      | groupBy([SourceIP], function=[count(as=Actions), collect([PerformedByAccountObjectName], limit=10), collect([TargetDomainControllerHostName], limit=5), max(@timestamp, as=Latest)])
+      | case { SourceIP="127.0.0.1" | Note := "logged on directly at the DC"; SourceIP="unknown" | Note := "no source in the event"; * | Note := "remote" }
+      | sort(Actions, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | Actors := PerformedByAccountObjectName | DC := TargetDomainControllerHostName
+      | table([SourceIP, Note, Actions, Actors, DC, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lo-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: 'Scope note: not AD accounts'
+    description: ''
+    type: note
+    text: |-
+      This section shows **local** accounts observed by the Falcon sensor on Windows and Linux hosts (`UserAccountCreated`, `UserAccountDeleted`). On Linux these are mostly service accounts from package installations. These events do not contain a creator. The table at the bottom right shows local group assignments per host; identical high values across many servers typically come from a group policy.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  lo-table:
+    x: 0
+    y: 3
+    width: 12
+    height: 7
+    title: Locally created and deleted accounts
+    description: Newest first.
+    queryString: |-
+      #event_simpleName=/^UserAccount(Created|Deleted)$/
+      | case {
+          #event_simpleName=UserAccountCreated | Action := "➕ created";
+          * | Action := "➖ deleted" }
+      | case {
+          event_platform=Win | Platform := "Windows";
+          event_platform=Lin | Platform := "Linux";
+          event_platform=Mac | Platform := "macOS";
+          * | Platform := event_platform }
+      | default(field=[UserIsAdmin, DefaultLoginShell], value="-")
+      | case {
+          UserIsAdmin=1 | Rating := "🔴 admin account";
+          event_platform=Lin DefaultLoginShell!=/(nologin|false)$/ | Rating := "🟠 interactive shell";
+          event_platform=Win | Rating := "🟠 local Windows account";
+          * | Rating := "🟢 service account" }
+      | sort(@timestamp, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone="Europe/Berlin")
+      | Host := ComputerName | Account := UserName | Shell := DefaultLoginShell
+      | table([Rating, Time, Action, Platform, Host, Account, Shell], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lo-time:
+    x: 0
+    y: 10
+    width: 6
+    height: 6
+    title: Local accounts per day
+    description: By platform and action.
+    queryString: |-
+      #event_simpleName=/^UserAccount(Created|Deleted)$/
+      | case {
+          #event_simpleName=UserAccountCreated | Action := "➕ created";
+          * | Action := "➖ deleted" }
+      | case {
+          event_platform=Win | Platform := "Windows";
+          event_platform=Lin | Platform := "Linux";
+          event_platform=Mac | Platform := "macOS";
+          * | Platform := event_platform }
+      | Series := format("%s · %s", field=[Platform, Action])
+      | timeChart(series=Series, function=count(), span=1d)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  lo-groups:
+    x: 6
+    y: 10
+    width: 6
+    height: 6
+    title: Local group assignments per host (top 25)
+    description: UserAccountAddedToGroup.
+    queryString: |-
+      #event_simpleName=UserAccountAddedToGroup
+      | groupBy([ComputerName], function=[count(as=Events), count(UserRid, distinct=true, as=Accounts), count(GroupRid, distinct=true, as=Groups), max(@timestamp, as=Latest)], limit=5000)
+      | sort(Events, order=desc, limit=25)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | Host := ComputerName
+      | table([Host, Events, Accounts, Groups, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+$schema: https://schemas.humio.com/dashboard/v0.17.0
