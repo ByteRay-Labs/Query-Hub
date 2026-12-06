@@ -10,7 +10,13 @@ sharedTimeInterval:
   isLive: false
   start: 30d
 updateFrequency: never
-parameters: {}
+parameters:
+  timezone:
+    label: Time zone (IANA name)
+    order: 0
+    type: text
+    defaultValue: Europe/Berlin
+    width: 1
 sections:
   overview:
     title: 1 · Overview
@@ -78,21 +84,21 @@ widgets:
     x: 0
     y: 0
     width: 12
-    height: 5
+    height: 6
     title: What this dashboard shows
     description: ''
     type: note
     text: |-
       **Active Directory account management for all domains in the tenant.** It is based on the domain controller audit events forwarded by Falcon Identity Protection (`ActiveDirectoryAudit*`, equivalent to Windows Security events 4720–4781). Only these events carry the **actor** (`PerformedByAccountObjectName`), i.e. who made a change.
 
-      The tiles count the key operations in the selected time range; the chart below shows all account management actions per day. The default range is 30 days; how far back the data goes depends on the tenant's retention.
+      The tiles count the key operations in the selected time range; the chart below shows all account management actions per day. The default range is 30 days; how far back the data goes depends on the tenant's retention. All times and daily buckets use the **Time zone** parameter at the top of the dashboard (IANA name such as `Europe/Berlin`, `UTC` or `America/New_York`).
 
       **Prerequisite:** Falcon Identity Protection with a sensor on the domain controllers. If sections 1 to 5 all stay empty, no AD audit events are arriving in the tenant.
     backgroundColor: '#1a1f2e'
     textColor: '#f4f1ea'
   ov-created:
     x: 0
-    y: 5
+    y: 6
     width: 3
     height: 3
     title: Newly created AD accounts
@@ -114,7 +120,7 @@ widgets:
     type: query
   ov-disabled:
     x: 3
-    y: 5
+    y: 6
     width: 3
     height: 3
     title: Disabled accounts
@@ -129,7 +135,7 @@ widgets:
     type: query
   ov-lockouts:
     x: 6
-    y: 5
+    y: 6
     width: 3
     height: 3
     title: Account lockouts
@@ -144,7 +150,7 @@ widgets:
     type: query
   ov-resets:
     x: 9
-    y: 5
+    y: 6
     width: 3
     height: 3
     title: Password resets by admins
@@ -159,7 +165,7 @@ widgets:
     type: query
   ov-timeline:
     x: 0
-    y: 8
+    y: 9
     width: 12
     height: 6
     title: Account management actions per day
@@ -182,7 +188,7 @@ widgets:
           EtwEventId=/^(4727|4731|4754)$/ | Action := "Group created";
           EtwEventId=/^(4730|4734|4758)$/ | Action := "Group deleted";
           * | Action := format("Other (event %s)", field=EtwEventId) }
-      | timeChart(series=Action, function=count(), span=1d, limit=15)
+      | timeChart(series=Action, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"}, limit=15)
     start: 30d
     end: now
     isLive: false
@@ -190,7 +196,7 @@ widgets:
     type: query
   ov-actions:
     x: 0
-    y: 14
+    y: 15
     width: 12
     height: 7
     title: Actions in the time range
@@ -215,7 +221,7 @@ widgets:
           * | Action := format("Other (event %s)", field=EtwEventId) }
       | groupBy([Action], function=[count(as=Count), count(PerformedOnAccountName, distinct=true, as=Targets), count(PerformedByAccountObjectName, distinct=true, as=Actors), max(@timestamp, as=Latest)])
       | sort(Count, order=desc, limit=50)
-      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
       | table([Action, Count, Targets, Actors, LastSeen])
     start: 30d
     end: now
@@ -233,7 +239,7 @@ widgets:
     text: |-
       Each row in the table is a newly created AD account. The **creator** comes from the domain controller's audit event 4720. Identity Protection also detects new accounts on its own (`ActiveDirectoryAccountCreated`), but without an actor. Both sources are merged by SID: if the audit event is missing, the account still appears, with status **🟠 creator unknown**.
 
-      Status **🟠** also flags accounts created on weekends or outside 07:00–19:00 (Europe/Berlin, hard-coded in the query). Source IP `127.0.0.1` means the creator was logged on directly at the DC.
+      Status **🟠** also flags accounts created on weekends or outside 07:00–19:00 in the selected time zone (the hours are hard-coded in the query). Source IP `127.0.0.1` means the creator was logged on directly at the DC.
     backgroundColor: '#1a1f2e'
     textColor: '#f4f1ea'
   cr-table:
@@ -242,7 +248,7 @@ widgets:
     width: 12
     height: 7
     title: Newly created accounts
-    description: Newest first. Times in Europe/Berlin.
+    description: Newest first. Times in the selected time zone.
     queryString: |-
       #event_simpleName=ActiveDirectoryAccountCreated OR (#event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720)
       | Sid := coalesce([AccountObjectSid, PerformedOnAccountObjectSid])
@@ -253,15 +259,15 @@ widgets:
       | default(field=PerformedByAccountObjectName, value="unknown")
       | Creator := PerformedByAccountObjectName
       | default(field=[TargetDomainControllerHostName, SourceEndpointHostName, SourceEndpointAddressIP4], value="-")
-      | Hour := formatTime("%H", field=CreatedAt, timezone="Europe/Berlin")
-      | Weekday := formatTime("%a", field=CreatedAt, timezone="Europe/Berlin")
+      | Hour := formatTime("%H", field=CreatedAt, timezone=?{timezone="Europe/Berlin"})
+      | Weekday := formatTime("%a", field=CreatedAt, timezone=?{timezone="Europe/Berlin"})
       | case {
           Creator="unknown" | Status := "🟠 creator unknown";
           Weekday=/^(Sat|Sun|Sa|So)/ | Status := "🟠 weekend";
           Hour=/^(0[0-6]|19|2[0-9])$/ | Status := "🟠 outside business hours";
           * | Status := "🟢 business hours" }
       | sort(CreatedAt, order=desc, limit=200)
-      | Time := formatTime("%Y-%m-%d %H:%M", field=CreatedAt, timezone="Europe/Berlin")
+      | Time := formatTime("%Y-%m-%d %H:%M", field=CreatedAt, timezone=?{timezone="Europe/Berlin"})
       | DC := TargetDomainControllerHostName | SourceHost := SourceEndpointHostName | SourceIP := SourceEndpointAddressIP4
       | table([Status, Time, Account, Domain, Creator, DC, SourceHost, SourceIP, Sid], limit=200)
     start: 30d
@@ -302,7 +308,7 @@ widgets:
     queryString: |-
       #event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720
       | Creator := PerformedByAccountObjectName
-      | timeChart(series=Creator, function=count(), span=1d, limit=10)
+      | timeChart(series=Creator, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"}, limit=10)
     start: 30d
     end: now
     isLive: false
@@ -320,7 +326,7 @@ widgets:
       | join(query={#event_simpleName=ActiveDirectoryAuditUserModified EtwEventId=4720 | Account := PerformedOnAccountName | NewSid := PerformedOnAccountObjectSid | select([NewSid, Account])}, field=GroupMemberAccountObjectSid, key=NewSid, include=[Account], mode=inner)
       | groupBy([Account], function=[count(as=Groups), collect([PerformedOnAccountName], limit=50), collect([PerformedByAccountObjectName], limit=5), min(@timestamp, as=First)])
       | sort(First, order=desc, limit=100)
-      | Time := formatTime("%Y-%m-%d %H:%M", field=First, timezone="Europe/Berlin")
+      | Time := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
       | GroupNames := PerformedOnAccountName | Actor := PerformedByAccountObjectName
       | table([Time, Account, Groups, Actor, GroupNames])
     start: 30d
@@ -368,7 +374,7 @@ widgets:
           EtwEventId=/^(4730|4734|4758)$/ | Action := "Group deleted";
           * | Action := format("Other (event %s)", field=EtwEventId) }
       | sort(@timestamp, order=desc, limit=200)
-      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone="Europe/Berlin")
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
       | Account := PerformedOnAccountName | Actor := PerformedByAccountObjectName | SourceIP := SourceEndpointAddressIP4 | DC := TargetDomainControllerHostName
       | default(field=SourceIP, value="-")
       | table([Time, Action, Account, Actor, SourceIP, DC], limit=200)
@@ -390,7 +396,7 @@ widgets:
       | groupBy([Account], function=[count(as=Lockouts), collect([CallerSystem], limit=5), max(@timestamp, as=Latest)])
       | case { test(Lockouts>=10) | Status := "🔴 frequent"; test(Lockouts>=3) | Status := "🟠 repeated"; * | Status := "🟢 occasional" }
       | sort(Lockouts, order=desc, limit=50)
-      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
       | table([Status, Account, Lockouts, CallerSystem, LastSeen])
     start: 30d
     end: now
@@ -410,7 +416,7 @@ widgets:
           EtwEventId=4723 | Type := "Changed by user";
           EtwEventId=4724 | Type := "Reset by admin";
           * | Type := "Other" }
-      | timeChart(series=Type, function=count(), span=1d)
+      | timeChart(series=Type, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"})
     start: 30d
     end: now
     isLive: false
@@ -437,7 +443,7 @@ widgets:
           * | Change := "Department changed" }
       | groupBy([Change], function=[count(as=Count), count(AccountObjectGuid, distinct=true, as=Accounts), collect([SamAccountName], limit=10), max(@timestamp, as=Latest)])
       | sort(Count, order=desc, limit=20)
-      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
       | SampleAccounts := SamAccountName
       | table([Change, Count, Accounts, SampleAccounts, LastSeen])
     start: 30d
@@ -496,7 +502,7 @@ widgets:
           Group=/admin|operator|schema|richtlinien-ersteller|policy creator/i | Rating := "🔴 privileged";
           * | Rating := "🟢 normal" }
       | sort(@timestamp, order=desc, limit=200)
-      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone="Europe/Berlin")
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
       | Actor := PerformedByAccountObjectName | SourceIP := SourceEndpointAddressIP4 | DC := TargetDomainControllerHostName
       | default(field=SourceIP, value="-")
       | table([Rating, Time, Action, Group, Member, Actor, SourceIP, DC], limit=200)
@@ -540,7 +546,7 @@ widgets:
           EtwEventId=/^(4729|4733|4757)$/ | Action := "➖ removed";
           * | Action := format("Event %s", field=EtwEventId) }
       | Group := PerformedOnAccountName
-      | timeChart(series=Action, function=count(), span=1d)
+      | timeChart(series=Action, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"})
     start: 30d
     end: now
     isLive: false
@@ -589,7 +595,7 @@ widgets:
           collect([SourceEndpointAddressIP4], limit=5),
           max(@timestamp, as=Latest)])
       | sort(Total, order=desc, limit=50)
-      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
       | Actor := PerformedByAccountObjectName | SourceIPs := SourceEndpointAddressIP4
       | table([Actor, AccountClass, Total, Creations, Lifecycle, PwResets, GroupChanges, Targets, SourceIPs, LastSeen])
     start: 30d
@@ -614,7 +620,7 @@ widgets:
           PerformedByAccountObjectName=/^(adm|da|ea|sa|a)[-._]|[-._](adm|da|a)$|admin/i | AccountClass := "Admin account (naming scheme)";
           * | AccountClass := "Standard account" }
       | Actor := PerformedByAccountObjectName
-      | timeChart(series=Actor, function=count(), span=1d, limit=10)
+      | timeChart(series=Actor, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"}, limit=10)
     start: 30d
     end: now
     isLive: false
@@ -663,7 +669,7 @@ widgets:
       | groupBy([SourceIP], function=[count(as=Actions), collect([PerformedByAccountObjectName], limit=10), collect([TargetDomainControllerHostName], limit=5), max(@timestamp, as=Latest)])
       | case { SourceIP="127.0.0.1" | Note := "logged on directly at the DC"; SourceIP="unknown" | Note := "no source in the event"; * | Note := "remote" }
       | sort(Actions, order=desc, limit=50)
-      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
       | Actors := PerformedByAccountObjectName | DC := TargetDomainControllerHostName
       | table([SourceIP, Note, Actions, Actors, DC, LastSeen])
     start: 30d
@@ -707,7 +713,7 @@ widgets:
           event_platform=Win | Rating := "🟠 local Windows account";
           * | Rating := "🟢 service account" }
       | sort(@timestamp, order=desc, limit=200)
-      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone="Europe/Berlin")
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
       | Host := ComputerName | Account := UserName | Shell := DefaultLoginShell
       | table([Rating, Time, Action, Platform, Host, Account, Shell], limit=200)
     start: 30d
@@ -733,7 +739,7 @@ widgets:
           event_platform=Mac | Platform := "macOS";
           * | Platform := event_platform }
       | Series := format("%s · %s", field=[Platform, Action])
-      | timeChart(series=Series, function=count(), span=1d)
+      | timeChart(series=Series, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"})
     start: 30d
     end: now
     isLive: false
@@ -750,7 +756,7 @@ widgets:
       #event_simpleName=UserAccountAddedToGroup
       | groupBy([ComputerName], function=[count(as=Events), count(UserRid, distinct=true, as=Accounts), count(GroupRid, distinct=true, as=Groups), max(@timestamp, as=Latest)], limit=5000)
       | sort(Events, order=desc, limit=25)
-      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone="Europe/Berlin")
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
       | Host := ComputerName
       | table([Host, Events, Accounts, Groups, LastSeen])
     start: 30d

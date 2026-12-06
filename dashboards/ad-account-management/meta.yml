@@ -33,4 +33,4 @@ explanation: |
 
   **Telemetry needed:** `ActiveDirectoryAudit*` and `ActiveDirectoryAccount*` from Falcon Identity Protection with a sensor on the domain controllers; `UserAccountCreated`, `UserAccountDeleted`, `UserAccountAddedToGroup` from the Falcon sensor.
 
-  **Tuning:** Adjust the admin naming pattern on `PerformedByAccountObjectName` in section 5, the privileged-group pattern in section 4, and the business hours and `Europe/Berlin` time zone in section 2. Exclude noisy service accounts on `PerformedOnAccountName` in the lockout widget.
+  **Tuning:** Set the `timezone` dashboard parameter (IANA name, default `Europe/Berlin`); it drives all time columns, the business-hours flag and the daily buckets. Adjust the admin naming pattern on `PerformedByAccountObjectName` in section 5, the privileged-group pattern in section 4, and the business hours (07:00-19:00) in section 2. Exclude noisy service accounts on `PerformedOnAccountName` in the lockout widget.
