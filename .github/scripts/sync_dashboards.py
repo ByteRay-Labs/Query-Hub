@@ -115,7 +115,7 @@ def widgets_html(c: DashboardContribution) -> str:
         if s.get("title"):
             parts.append(f"<h4>{html.escape(str(s['title']))}</h4>")
         for n in notes:
-            parts.append(f"<p>{html.escape(n.description.strip())}</p>")
+            parts.append(md_to_html(n.description.strip()) or "")
         if qs:
             titles = " · ".join(html.escape(w.title or w.id) for w in qs)
             parts.append(f"<p><em>{len(qs)} widget{'s' if len(qs) != 1 else ''}:</em> {titles}</p>")
@@ -150,6 +150,10 @@ def field_data(c: DashboardContribution, repo: str, sha: str, related_ids: list[
         "github-url": f"https://github.com/{repo}/tree/main/dashboards/{c.slug}",
         "source-folder": c.slug,
         "schematic-preview": c.screenshot is None,
+        # text fields instead of switch-bound visibility: Webflow does not hide a switch-bound element on false
+        "preview-note": ("Schematic layout preview generated from the template. No screenshot was contributed yet."
+                         if c.screenshot is None else ""),
+        "preview-badge": "Schematic preview" if c.screenshot is None else "",
         "created": created,
         "updated": updated,
         "page-url": page,
