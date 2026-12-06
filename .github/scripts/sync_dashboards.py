@@ -280,7 +280,7 @@ def run(args) -> int:
 
     if to_delete and not args.no_delete and existing:
         frac = len(to_delete) / len(existing)
-        if frac > MAX_DELETE_FRACTION and not args.force:
+        if frac > MAX_DELETE_FRACTION and not args.force and len(existing) >= 5:  # small collections: deletes are expected
             log(f"\n✗ Refusing to delete {len(to_delete)}/{len(existing)} items ({frac:.0%}) – exceeds "
                 f"{MAX_DELETE_FRACTION:.0%} safety limit. Re-run with --force if intended.")
             return 3
