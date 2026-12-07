@@ -1,0 +1,40 @@
+# CQL Hub dashboard metadata. Allowed values: see dashboards/README.md
+
+name: "VMware vCenter Security"
+description: "Shows who logs on to vCenter and from where, failed logins and lockouts, SSO and permission changes, deletions, exports and guest operations, HTTPS clients and exploit-path indicators, all from vCenter syslog."
+author: "ByteRay GmbH"
+
+tags:
+  - "Monitoring"
+  - "Hunting"
+log_sources:
+  - "Other"
+mitre_ids:
+  - "T1078"
+  - "T1110"
+  - "T1098"
+  - "T1485"
+  - "T1675"
+  - "T1190"
+  - "T1053.003"
+  - "T1562.004"
+
+requirements:
+  - "VMware vCenter Server Appliance syslog ingested into Falcon Next-Gen SIEM with the CrowdStrike parser vmware-vcenter"
+
+explanation: |
+  **Section 1 · Security overview & log health** answers what needs attention first (failed logins, lockouts, privilege failures, deletions) and whether the vCenter log feed is alive.
+
+  **Section 2 · Authentication & sessions** separates API sessions from browser logins and lists failures per account and source IP, spraying patterns and API clients.
+
+  **Section 3 · Privileges, accounts & SSO administration** shows permission and role changes, write operations in the SSO domain and password events.
+
+  **Section 4 · Administrative activity & high-impact changes** breaks tasks down per account and pulls out deletions, clones, exports, guest operations, console access and host changes.
+
+  **Section 5 · Management-plane access** lists HTTPS clients on port 443, rejected requests and login endpoints (own 7-day range).
+
+  **Section 6 · Exploit indicators & appliance integrity** checks known exploit paths, JNDI strings, VAMI access, auditd, cron jobs and certificate expiry.
+
+  **Telemetry needed:** vCenter Server Appliance syslog (`#Vendor=vmware`, `#event.module=vcenter`); ESXi host logs are not covered.
+
+  **Tuning:** Loopback sessions and vCenter solution users are already excluded; exclude monitoring and backup systems on `source.ip` in section 5 if they dominate.
