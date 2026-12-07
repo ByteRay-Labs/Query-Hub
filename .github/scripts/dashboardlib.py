@@ -109,16 +109,34 @@ class DashboardContribution:
 
     @property
     def data_source_groups(self) -> list[str]:
-        """Coarse data-source families for filters: 'Falcon sensor', 'Identity Protection', 'Falcon audit',
-        or the third-party vendor/dataset name. Derived from data_source_keys."""
-        out: list[str] = []
-
-        def add(x: str):
-            if x and x not in out:
-                out.append(x)
+        """Coarse data-source families for the site filter: 'Falcon sensor', 'Identity Protection',
+        'Falcon audit', or ONE entry per third-party product ('VMware vCenter', 'Microsoft Entra ID').
+        Derived from data_source_keys. Datasets of the same product collapse into that product, and the
+        bare vendor is only listed when the queries name nothing more specific - otherwise every
+        '#event.dataset' value of a third-party dashboard would become its own filter chip."""
+        vendors: list[str] = []
+        families: list[str] = []
         for key, vals in self.data_source_keys.items():
             for v in vals:
-                add(group_data_source(key, v))
+                g = group_data_source(key, v)
+                if not g:
+                    continue
+                target = vendors if key == "Vendor" else families
+                if g not in target:
+                    target.append(g)
+        known = set(_DATASET_NAMES.values()) | set(_FALCON_FAMILIES)
+        out: list[str] = []
+        has_product = False
+        for f in families:
+            if f not in _FALCON_FAMILIES:
+                has_product = True
+                # unknown product of a single vendor: "Vendor Product" instead of two separate entries
+                if f not in known and len(vendors) == 1 and not f.lower().startswith(vendors[0].lower()):
+                    f = f"{vendors[0]} {f}"
+            if f not in out:
+                out.append(f)
+        if not has_product:
+            out += [v for v in vendors if v not in out]
         return out
 
     def meta_list(self, key: str) -> list[str]:
@@ -175,13 +193,16 @@ def extract_data_source_pairs(cql: str) -> list[tuple[str, str]]:
 
 _IDP_PREFIXES = ("ActiveDirectory", "Idp", "IdentityProtection")
 _AUDIT_HINTS = ("falcon_audit", "falcon.audit", "falcon.cloud", "cs.audit")
+_FALCON_FAMILIES = ("Falcon sensor", "Identity Protection", "Falcon audit", "Falcon detections", "Third-party logs")
 _VENDOR_NAMES = {"microsoft": "Microsoft", "crowdstrike": "CrowdStrike", "okta": "Okta", "cisco": "Cisco",
+                 "vmware": "VMware", "broadcom": "Broadcom",
                  "paloalto": "Palo Alto", "palo_alto": "Palo Alto", "fortinet": "Fortinet", "aws": "AWS",
                  "amazon": "AWS", "google": "Google", "gcp": "Google Cloud", "azure": "Azure", "zscaler": "Zscaler",
                  "proofpoint": "Proofpoint", "abnormal": "Abnormal", "vectra": "Vectra", "checkpoint": "Check Point"}
 _DATASET_NAMES = {"defender-identity": "Microsoft Defender for Identity", "defender-endpoint": "Microsoft Defender",
                   "entra": "Microsoft Entra ID", "azuread": "Microsoft Entra ID", "o365": "Microsoft 365",
                   "office365": "Microsoft 365", "m365": "Microsoft 365", "cloudtrail": "AWS CloudTrail", "okta": "Okta",
+                  "vcenter": "VMware vCenter", "esxi": "VMware ESXi", "vsphere": "VMware vSphere",
                   "falcon.identity": "Identity Protection", "sensor_metadata": "Falcon sensor",
                   "detections": "Falcon detections"}
 
@@ -206,7 +227,9 @@ def group_data_source(key: str, value: str) -> str:
                 return name
         if lv in ("search-all", "third-party", "base_sensor", "falcon"):
             return "Falcon sensor" if lv != "third-party" else "Third-party logs"
-        return v.replace("_", " ").replace("-", " ").title()
+        # '#event.dataset=module.dataset': the module names the product, the dataset is detail
+        base = v.split(".", 1)[0] if key == "event.dataset" else v
+        return base.replace("_", " ").replace("-", " ").title()
     return v
 
 
