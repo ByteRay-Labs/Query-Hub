@@ -1,0 +1,36 @@
+# CQL Hub dashboard metadata. Allowed values: see dashboards/README.md
+
+name: "OS End-of-Life Overview"
+description: "Shows which Windows, macOS and Linux versions run in the fleet, with end-of-support and end-of-life dates, days remaining or overdue per OS, running Linux kernels and the hosts that need action."
+author: "ByteRay GmbH"
+
+tags:
+  - "Monitoring"
+log_sources:
+  - "Endpoint"
+cs_required_modules:
+  - "Insight"
+requirements:
+  - "lookup-files/os-eol-lookup.csv (upload to Next-Gen SIEM under this name before importing)"
+  - "Lookup file aid_master_main.csv (built into Falcon Next-Gen SIEM)"
+
+explanation: |
+  **Section 1 · Overview** answers how much of the fleet is out of support: hosts reporting, end of life, expiring within 180 days, missing in the lookup.
+
+  **Section 2 · Operating systems in use** lists every OS release with EOS and EOL date and days left or overdue.
+
+  **Section 3 · Windows** splits releases by build and edition, because Home/Pro, Enterprise/Education and LTSC end on different dates.
+
+  **Section 4 · macOS** shows major versions; EOL dates of supported versions are estimates.
+
+  **Section 5 · Linux distributions and kernels** adds the running kernel with build date and age.
+
+  **Section 6 · Hosts requiring action** lists every host end of life or expiring within 180 days.
+
+  **Section 7 · Lookup table and maintenance** shows the lookup content and OS keys missing in it.
+
+  **Telemetry needed:** `OsVersionInfo` from the Falcon sensor on Windows, macOS and Linux; hosts silent in the selected time range are not counted.
+
+  **Requirements:** Upload `os-eol-lookup.csv` from `lookup-files/` before importing; without it every widget fails.
+
+  **Tuning:** Change dates or add operating systems in the CSV, not in the queries; the 180-day and 12-month thresholds sit in each widget's status `case` block.

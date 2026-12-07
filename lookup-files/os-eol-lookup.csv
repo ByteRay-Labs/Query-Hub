@@ -1,0 +1,212 @@
+os_key,platform,os_family,os_name,release_date,eos_date,eol_date,ext_support_date,notes
+win:client:7601:pro,Win,Windows client,Windows 7 SP1,2011-02-22,2015-01-13,2020-01-14,2023-01-10,ESU ended 2023-01-10
+win:client:7601:ent,Win,Windows client,Windows 7 SP1,2011-02-22,2015-01-13,2020-01-14,2023-01-10,ESU ended 2023-01-10
+win:client:9200:pro,Win,Windows client,Windows 8,2012-10-30,2016-01-12,2016-01-12,,
+win:client:9200:ent,Win,Windows client,Windows 8,2012-10-30,2016-01-12,2016-01-12,,
+win:client:9600:pro,Win,Windows client,Windows 8.1,2013-11-13,2018-01-09,2023-01-10,,
+win:client:9600:ent,Win,Windows client,Windows 8.1,2013-11-13,2018-01-09,2023-01-10,,
+win:client:10240:pro,Win,Windows client,Windows 10 1507,2015-07-29,2017-05-09,2017-05-09,,
+win:client:10240:ent,Win,Windows client,Windows 10 1507,2015-07-29,2017-05-09,2017-05-09,,
+win:client:10586:pro,Win,Windows client,Windows 10 1511,2015-11-10,2017-10-10,2017-10-10,,
+win:client:10586:ent,Win,Windows client,Windows 10 1511,2015-11-10,2017-10-10,2017-10-10,,
+win:client:14393:pro,Win,Windows client,Windows 10 1607 (Home/Pro),2016-08-02,2018-04-10,2018-04-10,,
+win:client:14393:ent,Win,Windows client,Windows 10 1607 (Enterprise/Education),2016-08-02,2019-04-09,2019-04-09,,
+win:client:15063:pro,Win,Windows client,Windows 10 1703 (Home/Pro),2017-04-11,2018-10-09,2018-10-09,,
+win:client:15063:ent,Win,Windows client,Windows 10 1703 (Enterprise/Education),2017-04-11,2019-10-08,2019-10-08,,
+win:client:16299:pro,Win,Windows client,Windows 10 1709 (Home/Pro),2017-10-17,2019-04-09,2019-04-09,,
+win:client:16299:ent,Win,Windows client,Windows 10 1709 (Enterprise/Education),2017-10-17,2020-10-13,2020-10-13,,
+win:client:17134:pro,Win,Windows client,Windows 10 1803 (Home/Pro),2018-04-30,2019-11-12,2019-11-12,,
+win:client:17134:ent,Win,Windows client,Windows 10 1803 (Enterprise/Education),2018-04-30,2021-05-11,2021-05-11,,
+win:client:17763:pro,Win,Windows client,Windows 10 1809 (Home/Pro),2018-11-13,2020-11-10,2020-11-10,,
+win:client:17763:ent,Win,Windows client,Windows 10 1809 (Enterprise/Education),2018-11-13,2021-05-11,2021-05-11,,
+win:client:18362:pro,Win,Windows client,Windows 10 1903,2019-05-21,2020-12-08,2020-12-08,,
+win:client:18362:ent,Win,Windows client,Windows 10 1903,2019-05-21,2020-12-08,2020-12-08,,
+win:client:18363:pro,Win,Windows client,Windows 10 1909 (Home/Pro),2019-11-12,2021-05-11,2021-05-11,,
+win:client:18363:ent,Win,Windows client,Windows 10 1909 (Enterprise/Education),2019-11-12,2022-05-10,2022-05-10,,
+win:client:19041:pro,Win,Windows client,Windows 10 2004,2020-05-27,2021-12-14,2021-12-14,,
+win:client:19041:ent,Win,Windows client,Windows 10 2004,2020-05-27,2021-12-14,2021-12-14,,
+win:client:19042:pro,Win,Windows client,Windows 10 20H2 (Home/Pro),2020-10-20,2022-05-10,2022-05-10,,
+win:client:19042:ent,Win,Windows client,Windows 10 20H2 (Enterprise/Education),2020-10-20,2023-05-09,2023-05-09,,
+win:client:19043:pro,Win,Windows client,Windows 10 21H1,2021-05-18,2022-12-13,2022-12-13,,
+win:client:19043:ent,Win,Windows client,Windows 10 21H1,2021-05-18,2022-12-13,2022-12-13,,
+win:client:19044:pro,Win,Windows client,Windows 10 21H2 (Home/Pro),2021-11-16,2023-06-13,2023-06-13,,
+win:client:19044:ent,Win,Windows client,Windows 10 21H2 (Enterprise/Education),2021-11-16,2024-06-11,2024-06-11,,
+win:client:19045:pro,Win,Windows client,Windows 10 22H2,2022-10-18,2025-10-14,2025-10-14,2028-10-10,Last Windows 10 release; paid ESU available
+win:client:19045:ent,Win,Windows client,Windows 10 22H2,2022-10-18,2025-10-14,2025-10-14,2028-10-10,Last Windows 10 release; paid ESU available
+win:client:22000:pro,Win,Windows client,Windows 11 21H2 (Home/Pro),2021-10-04,2023-10-10,2023-10-10,,
+win:client:22000:ent,Win,Windows client,Windows 11 21H2 (Enterprise/Education),2021-10-04,2024-10-08,2024-10-08,,
+win:client:22621:pro,Win,Windows client,Windows 11 22H2 (Home/Pro),2022-09-20,2024-10-08,2024-10-08,,
+win:client:22621:ent,Win,Windows client,Windows 11 22H2 (Enterprise/Education),2022-09-20,2025-10-14,2025-10-14,,
+win:client:22631:pro,Win,Windows client,Windows 11 23H2 (Home/Pro),2023-10-31,2025-11-11,2025-11-11,,
+win:client:22631:ent,Win,Windows client,Windows 11 23H2 (Enterprise/Education),2023-10-31,2026-11-10,2026-11-10,,
+win:client:26100:pro,Win,Windows client,Windows 11 24H2 (Home/Pro),2024-10-01,2026-10-13,2026-10-13,,
+win:client:26100:ent,Win,Windows client,Windows 11 24H2 (Enterprise/Education),2024-10-01,2027-10-12,2027-10-12,,
+win:client:26200:pro,Win,Windows client,Windows 11 25H2 (Home/Pro),2025-09-30,2027-10-12,2027-10-12,,
+win:client:26200:ent,Win,Windows client,Windows 11 25H2 (Enterprise/Education),2025-09-30,2028-10-10,2028-10-10,,
+win:client:26300:pro,Win,Windows client,Windows 11 26H2 (Home/Pro),2026-09-29,2028-10-10,2028-10-10,,
+win:client:26300:ent,Win,Windows client,Windows 11 26H2 (Enterprise/Education),2026-09-29,2029-10-09,2029-10-09,,
+win:client:28000:pro,Win,Windows client,Windows 11 26H1 (Home/Pro),2026-02-10,2028-03-14,2028-03-14,,Only for new devices on specific silicon
+win:client:28000:ent,Win,Windows client,Windows 11 26H1 (Enterprise/Education),2026-02-10,2029-03-13,2029-03-13,,Only for new devices on specific silicon
+win:client:10240:ltsc,Win,Windows client,Windows 10 Enterprise LTSB 2015,2015-07-29,2020-10-13,2025-10-14,,
+win:client:14393:ltsc,Win,Windows client,Windows 10 Enterprise LTSB 2016,2016-08-02,2021-10-12,2026-10-13,2029-10-13,Paid ESU available
+win:client:14393:iot-ltsc,Win,Windows client,Windows 10 IoT Enterprise LTSB 2016,2016-08-02,2021-10-12,2026-10-13,2029-10-13,Paid ESU available
+win:client:17763:ltsc,Win,Windows client,Windows 10 Enterprise LTSC 2019,2018-11-13,2024-01-09,2029-01-09,,
+win:client:17763:iot-ltsc,Win,Windows client,Windows 10 IoT Enterprise LTSC 2019,2018-11-13,2024-01-09,2029-01-09,,
+win:client:19044:ltsc,Win,Windows client,Windows 10 Enterprise LTSC 2021,2021-11-16,2027-01-12,2027-01-12,2030-01-12,Paid ESU available
+win:client:19044:iot-ltsc,Win,Windows client,Windows 10 IoT Enterprise LTSC 2021,2021-11-16,2027-01-12,2032-01-13,,
+win:client:26100:ltsc,Win,Windows client,Windows 11 Enterprise LTSC 2024,2024-10-01,2029-10-09,2029-10-09,,
+win:client:26100:iot-ltsc,Win,Windows client,Windows 11 IoT Enterprise LTSC 2024,2024-10-01,2029-10-09,2034-10-10,,
+win:server:6002,Win,Windows Server,Windows Server 2008 SP2,2009-04-29,2015-01-13,2020-01-14,2023-01-10,ESU ended 2023-01-10
+win:server:6003,Win,Windows Server,Windows Server 2008 SP2,2009-04-29,2015-01-13,2020-01-14,2023-01-10,ESU ended 2023-01-10
+win:server:7600,Win,Windows Server,Windows Server 2008 R2 RTM,2009-10-22,2013-04-09,2013-04-09,,Service Pack 1 required
+win:server:7601,Win,Windows Server,Windows Server 2008 R2 SP1,2011-02-22,2015-01-13,2020-01-14,2023-01-10,ESU ended 2023-01-10
+win:server:9200,Win,Windows Server,Windows Server 2012,2012-10-30,2018-10-09,2023-10-10,2026-10-13,ESU ended 2026-10-13
+win:server:9600,Win,Windows Server,Windows Server 2012 R2,2013-11-25,2018-10-09,2023-10-10,2026-10-13,ESU ended 2026-10-13
+win:server:14393,Win,Windows Server,Windows Server 2016,2016-10-15,2022-01-11,2027-01-12,2030-01-12,Paid ESU available after EOL
+win:server:16299,Win,Windows Server,Windows Server version 1709 (SAC),2017-10-17,2019-04-09,2019-04-09,,
+win:server:17134,Win,Windows Server,Windows Server version 1803 (SAC),2018-04-30,2019-11-12,2019-11-12,,
+win:server:17763,Win,Windows Server,Windows Server 2019,2018-11-13,2024-01-09,2029-01-09,,
+win:server:18362,Win,Windows Server,Windows Server version 1903 (SAC),2019-05-21,2020-12-08,2020-12-08,,
+win:server:18363,Win,Windows Server,Windows Server version 1909 (SAC),2019-11-12,2021-05-11,2021-05-11,,
+win:server:19041,Win,Windows Server,Windows Server version 2004 (SAC),2020-05-27,2021-12-14,2021-12-14,,
+win:server:19042,Win,Windows Server,Windows Server version 20H2 (SAC),2020-10-20,2022-08-09,2022-08-09,,
+win:server:20348,Win,Windows Server,Windows Server 2022,2021-08-18,2026-10-13,2031-10-14,,
+win:server:25398,Win,Windows Server,Windows Server 23H2 (Annual Channel),2023-10-24,2026-05-12,2026-05-12,,
+win:server:26100,Win,Windows Server,Windows Server 2025,2024-11-01,2029-11-13,2034-11-14,,
+mac:10.13,Mac,macOS,macOS 10.13 High Sierra,2017-09-25,2018-09-24,2020-12-01,,
+mac:10.14,Mac,macOS,macOS 10.14 Mojave,2018-09-24,2019-10-07,2021-10-25,,
+mac:10.15,Mac,macOS,macOS 10.15 Catalina,2019-10-07,2020-11-12,2022-09-12,,No regular security updates since the EOL date; one-off maintenance update released 2026-02-02
+mac:11,Mac,macOS,macOS 11 Big Sur,2020-11-12,2021-10-25,2023-09-26,,No regular security updates since the EOL date; one-off maintenance update released 2026-02-02
+mac:12,Mac,macOS,macOS 12 Monterey,2021-10-25,2022-10-24,2024-09-16,,
+mac:13,Mac,macOS,macOS 13 Ventura,2022-10-24,2023-09-26,2025-09-15,,
+mac:14,Mac,macOS,macOS 14 Sonoma,2023-09-26,2024-09-16,2026-09-14,,Security updates ended with the release of macOS 27
+mac:15,Mac,macOS,macOS 15 Sequoia,2024-09-16,2025-09-15,2027-09-15,,Estimated - Apple publishes no EOL dates; only the latest three major versions get security updates
+mac:26,Mac,macOS,macOS 26 Tahoe,2025-09-15,2026-09-14,2028-09-15,,Estimated - Apple publishes no EOL dates; only the latest three major versions get security updates
+mac:27,Mac,macOS,macOS 27 Golden Gate,2026-09-14,2027-09-15,2029-09-15,,Estimated - Apple publishes no EOL dates; only the latest three major versions get security updates
+lin:debian:7,Lin,Debian,Debian 7 (Wheezy),2013-05-04,2016-04-25,2018-05-31,2020-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:debian:8,Lin,Debian,Debian 8 (Jessie),2015-04-25,2018-06-17,2020-06-30,2025-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:debian:9,Lin,Debian,Debian 9 (Stretch),2017-06-17,2020-07-18,2022-07-01,2027-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:debian:10,Lin,Debian,Debian 10 (Buster),2019-07-06,2022-09-10,2024-06-30,2029-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:debian:11,Lin,Debian,Debian 11 (Bullseye),2021-08-14,2024-08-14,2026-08-31,2031-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:debian:12,Lin,Debian,Debian 12 (Bookworm),2023-06-10,2026-07-11,2028-06-30,2033-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:debian:13,Lin,Debian,Debian 13 (Trixie),2025-08-09,2028-08-09,2030-06-30,2035-06-30,EOS = end of regular security support; EOL = end of Debian LTS; extended = paid Freexian ELTS
+lin:ubuntu:14.04,Lin,Ubuntu,Ubuntu 14.04 LTS (Trusty Tahr),2014-04-17,2019-04-02,2019-04-02,2024-04-02,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:16.04,Lin,Ubuntu,Ubuntu 16.04 LTS (Xenial Xerus),2016-04-21,2021-04-02,2021-04-02,2026-04-02,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:18.04,Lin,Ubuntu,Ubuntu 18.04 LTS (Bionic Beaver),2018-04-26,2023-05-31,2023-05-31,2028-04-26,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:20.04,Lin,Ubuntu,Ubuntu 20.04 LTS (Focal Fossa),2020-04-23,2025-05-31,2025-05-31,2030-04-23,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:22.04,Lin,Ubuntu,Ubuntu 22.04 LTS (Jammy Jellyfish),2022-04-21,2027-06-01,2027-06-01,2032-04-21,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:24.04,Lin,Ubuntu,Ubuntu 24.04 LTS (Noble Numbat),2024-04-25,2029-05-31,2029-05-31,2034-04-25,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:26.04,Lin,Ubuntu,Ubuntu 26.04 LTS (Resolute Raccoon),2026-04-23,2031-05-29,2031-05-29,2036-04-23,EOL = end of standard security maintenance; extended = ESM via Ubuntu Pro
+lin:ubuntu:22.10,Lin,Ubuntu,Ubuntu 22.10 (Kinetic Kudu),2022-10-20,2023-07-20,2023-07-20,,Interim release - 9 months of support
+lin:ubuntu:23.04,Lin,Ubuntu,Ubuntu 23.04 (Lunar Lobster),2023-04-20,2024-01-20,2024-01-20,,Interim release - 9 months of support
+lin:ubuntu:23.10,Lin,Ubuntu,Ubuntu 23.10 (Mantic Minotaur),2023-10-12,2024-07-12,2024-07-12,,Interim release - 9 months of support
+lin:ubuntu:24.10,Lin,Ubuntu,Ubuntu 24.10 (Oracular Oriole),2024-10-10,2025-07-10,2025-07-10,,Interim release - 9 months of support
+lin:ubuntu:25.04,Lin,Ubuntu,Ubuntu 25.04 (Plucky Puffin),2025-04-17,2026-01-17,2026-01-17,,Interim release - 9 months of support
+lin:ubuntu:25.10,Lin,Ubuntu,Ubuntu 25.10 (Questing Quokka),2025-10-09,2026-07-01,2026-07-01,,Interim release - 9 months of support
+lin:ubuntu:26.10,Lin,Ubuntu,Ubuntu 26.10 (Stonking Stingray),2026-10-15,2027-07-15,2027-07-15,,Interim release - 9 months of support
+lin:rhel:5.x,Lin,RHEL,Red Hat Enterprise Linux 5,2007-03-15,2013-01-08,2017-03-31,2020-11-30,EOS = end of full support; EOL = end of maintenance support; extended = paid ELS add-on
+lin:rhel:6.x,Lin,RHEL,Red Hat Enterprise Linux 6,2010-11-10,2016-05-10,2020-11-30,2024-06-30,EOS = end of full support; EOL = end of maintenance support; extended = paid ELS add-on
+lin:rhel:7.x,Lin,RHEL,Red Hat Enterprise Linux 7,2014-06-10,2019-08-06,2024-06-30,2029-05-31,EOS = end of full support; EOL = end of maintenance support; extended = paid ELS add-on
+lin:rhel:8.x,Lin,RHEL,Red Hat Enterprise Linux 8,2019-05-07,2024-05-31,2029-05-31,2033-05-31,EOS = end of full support; EOL = end of maintenance support; extended = paid ELS add-on
+lin:rhel:9.x,Lin,RHEL,Red Hat Enterprise Linux 9,2022-05-18,2027-05-31,2032-05-31,2036-05-31,EOS = end of full support; EOL = end of maintenance support; extended = paid ELS add-on
+lin:rhel:10.x,Lin,RHEL,Red Hat Enterprise Linux 10,2025-05-20,2030-05-31,2035-05-31,2039-05-31,EOS = end of full support; EOL = end of maintenance support; extended = paid ELS add-on
+lin:centos:5.x,Lin,CentOS,CentOS Linux 5,2007-04-12,2014-01-31,2017-03-31,,
+lin:centos:6.x,Lin,CentOS,CentOS Linux 6,2011-07-10,2017-05-10,2020-11-30,,
+lin:centos:7.x,Lin,CentOS,CentOS Linux 7,2014-07-07,2020-08-06,2024-06-30,,
+lin:centos:8.x,Lin,CentOS,CentOS 8 (Linux / Stream),2019-09-24,2021-12-31,2024-05-31,,CentOS Linux 8 ended 2021-12-31; CentOS Stream 8 ended 2024-05-31
+lin:centos:9.x,Lin,CentOS,CentOS Stream 9,2021-09-15,2027-05-31,2027-05-31,,
+lin:centos:10.x,Lin,CentOS,CentOS Stream 10,2024-12-12,2030-05-31,2030-05-31,,
+lin:rocky:8.x,Lin,Rocky Linux,Rocky Linux 8,2021-05-01,2024-05-31,2029-05-31,,
+lin:rocky:9.x,Lin,Rocky Linux,Rocky Linux 9,2022-07-14,2027-05-31,2032-05-31,,
+lin:rocky:10.x,Lin,Rocky Linux,Rocky Linux 10,2025-06-11,2030-05-31,2035-05-31,,
+lin:almalinux:8.x,Lin,AlmaLinux,AlmaLinux 8,2021-03-30,2024-05-31,2029-05-31,,
+lin:almalinux:9.x,Lin,AlmaLinux,AlmaLinux 9,2022-05-26,2027-05-31,2032-05-31,,
+lin:almalinux:10.x,Lin,AlmaLinux,AlmaLinux 10,2025-05-27,2030-05-31,2035-05-31,,
+lin:ol:6.x,Lin,Oracle Linux,Oracle Linux 6,2011-02-12,2021-03-31,2021-03-31,2024-12-31,EOL = end of Premier Support; extended = paid Extended Support
+lin:ol:7.x,Lin,Oracle Linux,Oracle Linux 7,2014-07-23,2024-12-31,2024-12-31,2029-07-31,EOL = end of Premier Support; extended = paid Extended Support
+lin:ol:8.x,Lin,Oracle Linux,Oracle Linux 8,2019-07-19,2029-07-31,2029-07-31,2032-07-31,EOL = end of Premier Support; extended = paid Extended Support
+lin:ol:9.x,Lin,Oracle Linux,Oracle Linux 9,2022-07-06,2032-06-30,2032-06-30,2035-06-30,EOL = end of Premier Support; extended = paid Extended Support
+lin:ol:10.x,Lin,Oracle Linux,Oracle Linux 10,2025-06-26,2035-06-30,2035-06-30,2038-06-30,EOL = end of Premier Support; extended = paid Extended Support
+lin:sles:12.3,Lin,SLES,SLES 12 SP3,2017-09-07,2019-06-30,2019-06-30,2022-06-30,EOL = end of general support; extended = paid LTSS
+lin:sles:12.4,Lin,SLES,SLES 12 SP4,2018-12-12,2020-06-30,2020-06-30,2023-06-30,EOL = end of general support; extended = paid LTSS
+lin:sles:12.5,Lin,SLES,SLES 12 SP5,2019-12-09,2024-10-31,2024-10-31,2027-10-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15,Lin,SLES,SLES 15 (GA),2018-07-16,2019-12-31,2019-12-31,2022-12-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.1,Lin,SLES,SLES 15 SP1,2019-06-24,2021-01-31,2021-01-31,2024-01-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.2,Lin,SLES,SLES 15 SP2,2020-07-21,2021-12-31,2021-12-31,2024-12-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.3,Lin,SLES,SLES 15 SP3,2021-06-22,2022-12-31,2022-12-31,2025-12-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.4,Lin,SLES,SLES 15 SP4,2022-06-21,2023-12-31,2023-12-31,2026-12-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.5,Lin,SLES,SLES 15 SP5,2023-06-20,2024-12-31,2024-12-31,2027-12-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.6,Lin,SLES,SLES 15 SP6,2024-06-26,2025-12-31,2025-12-31,2028-12-31,EOL = end of general support; extended = paid LTSS
+lin:sles:15.7,Lin,SLES,SLES 15 SP7,2025-06-17,2031-07-31,2031-07-31,2034-07-31,EOL = end of general support; extended = paid LTSS
+lin:sles:16.0,Lin,SLES,SLES 16.0,2025-11-04,2027-11-30,2027-11-30,2030-11-30,EOL = end of general support; extended = paid LTSS
+lin:sles:16.1,Lin,SLES,SLES 16.1,2026-11-10,2028-11-30,2028-11-30,2031-11-30,EOL = end of general support; extended = paid LTSS
+lin:amzn:2018.03,Lin,Amazon Linux,Amazon Linux AMI 2018.03 (AL1),2018-04-25,2020-12-31,2023-12-31,,
+lin:amzn:2,Lin,Amazon Linux,Amazon Linux 2,2018-06-26,2026-06-30,2026-06-30,,
+lin:amzn:2023,Lin,Amazon Linux,Amazon Linux 2023,2023-03-01,2027-06-30,2029-06-30,,EOS = end of standard support; EOL = end of maintenance
+lin:fedora:38,Lin,Fedora,Fedora Linux 38,2023-04-18,2024-05-21,2024-05-21,,
+lin:fedora:39,Lin,Fedora,Fedora Linux 39,2023-11-07,2024-11-26,2024-11-26,,
+lin:fedora:40,Lin,Fedora,Fedora Linux 40,2024-04-23,2025-05-13,2025-05-13,,
+lin:fedora:41,Lin,Fedora,Fedora Linux 41,2024-10-29,2025-12-15,2025-12-15,,
+lin:fedora:42,Lin,Fedora,Fedora Linux 42,2025-04-15,2026-05-27,2026-05-27,,
+lin:fedora:43,Lin,Fedora,Fedora Linux 43,2025-10-28,2026-12-01,2026-12-01,,
+lin:fedora:44,Lin,Fedora,Fedora Linux 44,2026-04-28,2027-06-02,2027-06-02,,
+lin:fedora:45,Lin,Fedora,Fedora Linux 45,2026-11-03,2027-12-08,2027-12-08,,
+lin:opensuse-leap:15.3,Lin,openSUSE,openSUSE Leap 15.3,2021-06-02,2022-12-31,2022-12-31,,
+lin:opensuse-leap:15.4,Lin,openSUSE,openSUSE Leap 15.4,2022-06-09,2023-12-07,2023-12-07,,
+lin:opensuse-leap:15.5,Lin,openSUSE,openSUSE Leap 15.5,2023-06-07,2024-12-31,2024-12-31,,
+lin:opensuse-leap:15.6,Lin,openSUSE,openSUSE Leap 15.6,2024-06-12,2026-04-30,2026-04-30,,
+lin:opensuse-leap:16.0,Lin,openSUSE,openSUSE Leap 16.0,2025-10-01,2027-10-31,2027-10-31,,
+lin:alpine:3.16,Lin,Alpine Linux,Alpine Linux 3.16,2022-05-23,2024-05-23,2024-05-23,,
+lin:alpine:3.17,Lin,Alpine Linux,Alpine Linux 3.17,2022-11-22,2024-11-22,2024-11-22,,
+lin:alpine:3.18,Lin,Alpine Linux,Alpine Linux 3.18,2023-05-09,2025-05-09,2025-05-09,,
+lin:alpine:3.19,Lin,Alpine Linux,Alpine Linux 3.19,2023-12-07,2025-11-01,2025-11-01,,
+lin:alpine:3.20,Lin,Alpine Linux,Alpine Linux 3.20,2024-05-22,2026-04-01,2026-04-01,,
+lin:alpine:3.21,Lin,Alpine Linux,Alpine Linux 3.21,2024-12-05,2026-11-01,2026-11-01,,
+lin:alpine:3.22,Lin,Alpine Linux,Alpine Linux 3.22,2025-05-30,2027-05-01,2027-05-01,,
+lin:alpine:3.23,Lin,Alpine Linux,Alpine Linux 3.23,2025-12-04,2027-11-01,2027-11-01,,
+lin:alpine:3.24,Lin,Alpine Linux,Alpine Linux 3.24,2026-06-09,2028-06-01,2028-06-01,,
+lin:alpine:3.25,Lin,Alpine Linux,Alpine Linux 3.25,2026-12-03,2028-11-01,2028-11-01,,
+kernel:3.10,Kernel,Linux kernel,Linux 3.10 (LTS),2013-06-30,2017-11-05,2017-11-05,,Vendor kernel of RHEL/CentOS 7
+kernel:4.4,Kernel,Linux kernel,Linux 4.4 (LTS),2016-01-10,2022-02-03,2022-02-03,,Vendor kernel of Ubuntu 16.04 and SLES 12 SP1-SP3
+kernel:4.9,Kernel,Linux kernel,Linux 4.9 (LTS),2016-12-11,2023-01-07,2023-01-07,,Vendor kernel of Debian 9
+kernel:4.12,Kernel,Linux kernel,Linux 4.12,2017-07-02,2017-09-20,2017-09-20,,Vendor kernel of SLES 12 SP4/SP5 and SLES 15 GA/SP1
+kernel:4.14,Kernel,Linux kernel,Linux 4.14 (LTS),2017-11-12,2024-01-10,2024-01-10,,Vendor kernel of Amazon Linux 2
+kernel:4.15,Kernel,Linux kernel,Linux 4.15,2018-01-28,2018-04-19,2018-04-19,,Vendor kernel of Ubuntu 18.04
+kernel:4.18,Kernel,Linux kernel,Linux 4.18,2018-08-12,2018-11-21,2018-11-21,,Vendor kernel of the RHEL 8 family
+kernel:4.19,Kernel,Linux kernel,Linux 4.19 (LTS),2018-10-22,2024-12-05,2024-12-05,,Vendor kernel of Debian 10
+kernel:5.3,Kernel,Linux kernel,Linux 5.3,2019-09-15,2019-12-18,2019-12-18,,Vendor kernel of SLES 15 SP2/SP3
+kernel:5.4,Kernel,Linux kernel,Linux 5.4 (LTS),2019-11-25,2025-12-03,2025-12-03,,Vendor kernel of Ubuntu 20.04
+kernel:5.10,Kernel,Linux kernel,Linux 5.10 (LTS),2020-12-13,2026-12-01,2026-12-01,,Vendor kernel of Debian 11 and Amazon Linux 2
+kernel:5.11,Kernel,Linux kernel,Linux 5.11,2021-02-14,2021-05-19,2021-05-19,,
+kernel:5.12,Kernel,Linux kernel,Linux 5.12,2021-04-25,2021-07-20,2021-07-20,,
+kernel:5.13,Kernel,Linux kernel,Linux 5.13,2021-06-27,2021-09-18,2021-09-18,,
+kernel:5.14,Kernel,Linux kernel,Linux 5.14,2021-08-29,2021-11-21,2021-11-21,,Vendor kernel of the RHEL 9 family and SLES 15 SP4/SP5
+kernel:5.15,Kernel,Linux kernel,Linux 5.15 (LTS),2021-10-31,2026-12-01,2026-12-01,,Vendor kernel of Ubuntu 22.04
+kernel:5.16,Kernel,Linux kernel,Linux 5.16,2022-01-09,2022-04-13,2022-04-13,,
+kernel:5.17,Kernel,Linux kernel,Linux 5.17,2022-03-20,2022-06-14,2022-06-14,,
+kernel:5.18,Kernel,Linux kernel,Linux 5.18,2022-05-22,2022-08-21,2022-08-21,,
+kernel:5.19,Kernel,Linux kernel,Linux 5.19,2022-07-31,2022-10-24,2022-10-24,,
+kernel:6.0,Kernel,Linux kernel,Linux 6.0,2022-10-02,2023-01-12,2023-01-12,,
+kernel:6.1,Kernel,Linux kernel,Linux 6.1 (LTS),2022-12-11,2027-12-31,2027-12-31,,Vendor kernel of Debian 12 and Amazon Linux 2023
+kernel:6.2,Kernel,Linux kernel,Linux 6.2,2023-02-19,2023-05-17,2023-05-17,,
+kernel:6.3,Kernel,Linux kernel,Linux 6.3,2023-04-23,2023-07-11,2023-07-11,,
+kernel:6.4,Kernel,Linux kernel,Linux 6.4,2023-06-25,2023-09-13,2023-09-13,,Vendor kernel of SLES 15 SP6/SP7
+kernel:6.5,Kernel,Linux kernel,Linux 6.5,2023-08-27,2023-11-28,2023-11-28,,
+kernel:6.6,Kernel,Linux kernel,Linux 6.6 (LTS),2023-10-30,2027-12-31,2027-12-31,,
+kernel:6.7,Kernel,Linux kernel,Linux 6.7,2024-01-07,2024-04-03,2024-04-03,,
+kernel:6.8,Kernel,Linux kernel,Linux 6.8,2024-03-10,2024-05-30,2024-05-30,,Vendor kernel of Ubuntu 24.04
+kernel:6.9,Kernel,Linux kernel,Linux 6.9,2024-05-12,2024-07-27,2024-07-27,,
+kernel:6.10,Kernel,Linux kernel,Linux 6.10,2024-07-14,2024-10-10,2024-10-10,,
+kernel:6.11,Kernel,Linux kernel,Linux 6.11,2024-09-15,2024-12-05,2024-12-05,,
+kernel:6.12,Kernel,Linux kernel,Linux 6.12 (LTS),2024-11-17,2028-12-31,2028-12-31,,Vendor kernel of Debian 13 and the RHEL 10 family
+kernel:6.13,Kernel,Linux kernel,Linux 6.13,2025-01-19,2025-04-20,2025-04-20,,
+kernel:6.14,Kernel,Linux kernel,Linux 6.14,2025-03-24,2025-06-10,2025-06-10,,
+kernel:6.15,Kernel,Linux kernel,Linux 6.15,2025-05-25,2025-08-20,2025-08-20,,
+kernel:6.16,Kernel,Linux kernel,Linux 6.16,2025-07-27,2025-10-12,2025-10-12,,
+kernel:6.17,Kernel,Linux kernel,Linux 6.17,2025-09-28,2025-12-18,2025-12-18,,
+kernel:6.18,Kernel,Linux kernel,Linux 6.18 (LTS),2025-11-30,2028-12-31,2028-12-31,,
+kernel:6.19,Kernel,Linux kernel,Linux 6.19,2026-02-08,2026-04-22,2026-04-22,,
+kernel:7.0,Kernel,Linux kernel,Linux 7.0,2026-04-12,2026-06-27,2026-06-27,,Vendor kernel of Ubuntu 26.04
+kernel:7.1,Kernel,Linux kernel,Linux 7.1,2026-06-14,2026-09-02,2026-09-02,,
+kernel:7.2,Kernel,Linux kernel,Linux 7.2,2026-08-16,2026-11-01,2026-11-01,,
+kernel:7.3,Kernel,Linux kernel,Linux 7.3,2026-10-18,,,,Current upstream stable series as of 2026-12

@@ -58,5 +58,9 @@
   {
     "name": "shadow-saas.csv",
     "description": "This lookup file is used to identify SaaS products and enrich events with additional context such as vendor and category."
+  },
+  {
+    "name": "os-eol-lookup.csv",
+    "description": "Operating system lifecycle dates (end of mainstream support, end of life, paid extended support) for Windows by build and edition, Windows Server, macOS, Linux distributions and kernel series. Used by the OS End-of-Life Overview dashboard."
   }
 ]
