@@ -1,0 +1,1174 @@
+name: ByteRay-VMware-vSphere-Security
+description: 'Security view of VMware vCenter Server logs in Falcon Next-Gen SIEM, customer-neutral: logins and failures, SSO administration, privilege checks, high-impact VM and host operations, guest operations, HTTPS management-plane access, exploit-path indicators and appliance integrity. Prerequisite: vCenter Server Appliance syslog ingested with the CrowdStrike parser vmware-vcenter (#Vendor=vmware, #event.module=vcenter). As of 2026-12-07'
+labels:
+- ByteRay
+- VMware
+- vSphere
+- Security
+timeSelector: {}
+sharedTimeInterval:
+  enabled: true
+  isLive: false
+  start: 30d
+updateFrequency: never
+parameters:
+  timezone:
+    label: Time zone (IANA name)
+    order: 0
+    type: text
+    defaultValue: Europe/Berlin
+    width: 1
+sections:
+  overview:
+    title: 1 · Security overview & log health
+    collapsed: false
+    widgetIds:
+    - ov-intro
+    - ov-failed
+    - ov-lockouts
+    - ov-priv
+    - ov-deletions
+    - ov-events
+    - ov-instances
+    - ov-lastlog
+    - ov-datasets
+    - ov-timeline
+    - ov-sources
+    order: 0
+  auth:
+    title: 2 · Authentication & sessions
+    collapsed: false
+    widgetIds:
+    - au-intro
+    - au-time
+    - au-failed
+    - au-spray
+    - au-ssofail
+    - au-interactive
+    - au-remote
+    - au-clients
+    order: 1
+  privileges:
+    title: 3 · Privileges, accounts & SSO administration
+    collapsed: false
+    widgetIds:
+    - pr-intro
+    - pr-changes
+    - pr-privfail
+    - pr-faults
+    - pr-ssoadmin
+    - pr-passwords
+    order: 2
+  activity:
+    title: 4 · Administrative activity & high-impact changes
+    collapsed: false
+    widgetIds:
+    - ad-intro
+    - ad-time
+    - ad-tasks
+    - ad-impact
+    - ad-deleted
+    - ad-guestops
+    - ad-console
+    - ad-host
+    order: 3
+  access:
+    title: 5 · Management-plane access (HTTPS, last 7 days)
+    collapsed: false
+    widgetIds:
+    - ac-intro
+    - ac-req
+    - ac-ips
+    - ac-denied
+    - ac-5xx
+    - ac-time
+    - ac-clients
+    - ac-login
+    - ac-rejected
+    order: 4
+    timeSelector:
+      start: 7d
+      end: now
+  integrity:
+    title: 6 · Exploit indicators & appliance integrity
+    collapsed: false
+    widgetIds:
+    - ex-intro
+    - ex-paths
+    - ex-jndi
+    - ex-vami
+    - ex-shell
+    - ex-audit
+    - ex-cron
+    - ex-certs
+    order: 5
+widgets:
+  ov-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: What this dashboard shows
+    description: ''
+    type: note
+    text: |-
+      **Security view of vCenter Server.** All widgets read the vCenter Server Appliance syslog parsed by the CrowdStrike parser `vmware-vcenter`: the vCenter event stream (logins, tasks, VM and host changes), SSO, the HTTPS reverse proxy and the appliance's own OS logs. ESXi hosts appear only through the events vCenter records about them; host-local logs need a separate ESXi syslog source. The first row counts the signals to look at first, the second shows whether the log source is alive. Default range is 30 days (section 5: 7 days); times use the **Time zone** parameter at the top.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ov-failed:
+    x: 0
+    y: 2
+    width: 3
+    height: 3
+    title: Failed logins
+    description: Failed API sessions (BadUsernameSessionEvent) plus failed SSO logins in the vSphere Client.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.eventType="vim.event.BadUsernameSessionEvent" OR Vendor.desc=/^Failed login .* in SSO$/
+      | count(as=FailedLogins)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-lockouts:
+    x: 3
+    y: 2
+    width: 3
+    height: 3
+    title: SSO account lockouts
+    description: Authentication attempts rejected because the SSO account was locked after too many failures.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset=/^vcenter\.sso-(identity-sts|websso)$/ Vendor.message=/Failed to authenticate principal \[[^\]{]+\]\. User account locked/
+      | count(as=Lockouts)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-priv:
+    x: 6
+    y: 2
+    width: 3
+    height: 3
+    title: Privilege check failures
+    description: A user tried something their role does not allow.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.desc=/^Privilege check failed for user /
+      | count(as=PrivilegeFailures)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-deletions:
+    x: 9
+    y: 2
+    width: 3
+    height: 3
+    title: Deleted VMs and datastore files
+    description: VmRemovedEvent and DatastoreFileDeletedEvent. Details in section 4.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType=/^vim\.event\.(VmRemovedEvent|DatastoreFileDeletedEvent)$/
+      | count(as=Deletions)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-events:
+    x: 0
+    y: 5
+    width: 3
+    height: 3
+    title: Events (time range)
+    description: All vCenter log events in the selected time range.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter"
+      | count(as=Events)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-instances:
+    x: 3
+    y: 5
+    width: 3
+    height: 3
+    title: vCenter instances reporting
+    description: Distinct host.name values, i.e. vCenter appliances sending syslog.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter"
+      | count(host.name, distinct=true, as=Instances)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-lastlog:
+    x: 6
+    y: 5
+    width: 3
+    height: 3
+    title: Minutes since last event
+    description: Should stay in the low single digits. A growing value means the syslog feed has stopped.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter"
+      | max(@timestamp, as=Last) | Minutes := (now() - Last)/60000
+      | Minutes := format("%.0f", field=Minutes) | select(Minutes)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-datasets:
+    x: 9
+    y: 5
+    width: 3
+    height: 3
+    title: Log types (datasets)
+    description: Number of distinct vCenter services delivering logs.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter"
+      | count(#event.dataset, distinct=true, as=Datasets)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-timeline:
+    x: 0
+    y: 8
+    width: 12
+    height: 6
+    title: Security-relevant events per day
+    description: vCenter events grouped into security categories, daily resolution. Sections 2 to 4 break each category down.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | case {
+          Vendor.eventType="vim.event.BadUsernameSessionEvent" | Category := "Failed login";
+          Vendor.desc=/^Failed login .* in SSO$/ | Category := "Failed login";
+          Vendor.desc=/^Successful login .* in SSO$/ | Category := "Interactive login (SSO)";
+          Vendor.desc=/^Privilege check failed for user / | Category := "Privilege check failed";
+          Vendor.eventType=/^vim\.event\.(VmRemovedEvent|DatastoreFileDeletedEvent)$/ | Category := "VM or file deleted";
+          Vendor.desc=/^Guest operation .* performed on Virtual machine / | Category := "Guest operation";
+          Vendor.eventType="vim.event.VmAcquiredTicketEvent" | Category := "Console ticket";
+          Vendor.eventType=/^vim\.event\.(VmClonedEvent|VmDeployedEvent)$/ | Category := "VM cloned or deployed";
+          Vendor.desc=/^Task: Export OVF template|^File download from path / | Category := "Export or file download";
+          Vendor.eventType=/^vim\.event\.(Permission|Role|Account)[A-Za-z]*Event$/ | Category := "Permission, role or account change";
+          Vendor.eventType=/^vim\.event\.(HostShutdownEvent|EnteredMaintenanceModeEvent|HostConnectionLostEvent|HostDisconnectedEvent)$/ | Category := "Host shutdown, maintenance or disconnect";
+          * | Category := "skip" }
+      | Category != "skip"
+      | timeChart(series=Category, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"}, limit=12)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ov-sources:
+    x: 0
+    y: 14
+    width: 12
+    height: 6
+    title: Security-relevant log types and when they last reported
+    description: Log types the other sections depend on. A type missing here did not report in the time range; sshd, sudo and vami only log when someone uses them.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset=/^vcenter\.(vpxd|vpxd-main|sso-websso|sso-identity-sts|sso-identity-sts-default|ssoadminserver|tokenservice|envoy-access|vami-access|vami-error|vcsa-audit|chage|sshd|sudo|su|bash|CROND)$/
+      | case {
+          #event.dataset="vcenter.vpxd" | Purpose := "vCenter events: logins, tasks, VM and host changes";
+          #event.dataset="vcenter.vpxd-main" | Purpose := "vpxd service log: API calls and faults";
+          #event.dataset=/^vcenter\.sso-/ | Purpose := "SSO authentication";
+          #event.dataset="vcenter.ssoadminserver" | Purpose := "SSO administration: users, groups, policies, identity sources";
+          #event.dataset="vcenter.tokenservice" | Purpose := "Token exchange on behalf of users";
+          #event.dataset="vcenter.envoy-access" | Purpose := "HTTPS reverse proxy access log (port 443)";
+          #event.dataset=/^vcenter\.vami-/ | Purpose := "Appliance management interface (port 5480)";
+          #event.dataset="vcenter.CROND" | Purpose := "Scheduled jobs on the appliance";
+          * | Purpose := "Appliance OS audit and shell access" }
+      | groupBy([#event.dataset, Purpose], function=[count(as=Events), max(@timestamp, as=Latest)])
+      | HoursAgo := (now() - Latest)/3600000 | HoursAgo := format("%.1f", field=HoursAgo)
+      | sort(Events, order=desc, limit=50)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | LogType := #event.dataset
+      | table([LogType, Purpose, Events, LastSeen, HoursAgo])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  au-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: Two login paths, two sets of events
+    description: ''
+    type: note
+    text: |-
+      vCenter records logins in two places. **API sessions** (PowerCLI, govc, Terraform, backup and monitoring tools on `/sdk`) produce `UserLoginSessionEvent` or `BadUsernameSessionEvent` with the real client IP and user agent. **Browser logins** to the vSphere Client go through SSO ("Successful login / Failed login … in SSO") with the workstation IP; their API session shows `127.0.0.1`, so loopback sessions are left out of the remote tables. Watch for failures across many accounts from one IP, lockouts, and `Administrator@vsphere.local` or `root` used from the network.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  au-time:
+    x: 0
+    y: 2
+    width: 12
+    height: 6
+    title: 'Logins per day: successful and failed'
+    description: Remote API sessions and SSO browser logins. Appliance-internal sessions from 127.0.0.1 are left out.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType=/^vim\.event\.(UserLoginSessionEvent|BadUsernameSessionEvent|EventEx)$/
+      | regex("@(?<SrcIP>[0-9a-fA-F:.]+) logged in as ", field=Vendor.desc, strict=false)
+      | case {
+          Vendor.eventType="vim.event.BadUsernameSessionEvent" | Result := "Failed · API session";
+          Vendor.desc=/^Failed login .* in SSO$/ | Result := "Failed · SSO (browser)";
+          Vendor.desc=/^Successful login .* in SSO$/ | Result := "Successful · SSO (browser)";
+          Vendor.eventType="vim.event.UserLoginSessionEvent" SrcIP!="127.0.0.1" SrcIP!="::1" | Result := "Successful · API session (remote)";
+          * | Result := "skip" }
+      | Result != "skip"
+      | timeChart(series=Result, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"})
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  au-failed:
+    x: 0
+    y: 8
+    width: 7
+    height: 6
+    title: Failed logins by account and source
+    description: 🔴 from 20, 🟠 from 5 failures in the time range. A service account failing from several build hosts usually means a stale stored password.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.eventType="vim.event.BadUsernameSessionEvent" OR Vendor.desc=/^Failed login .* in SSO$/
+      | regex("^Cannot login (?<User1>.+)@(?<IP1>[0-9a-fA-F:.]+)$", field=Vendor.desc, strict=false)
+      | regex("^Failed login (?<User2>\S+) from (?<IP2>\S+) at ", field=Vendor.desc, strict=false)
+      | Account := coalesce([User1, User2, Vendor.user]) | SourceIP := coalesce([IP1, IP2])
+      | default(field=SourceIP, value="-")
+      | case { Vendor.eventType="vim.event.BadUsernameSessionEvent" | Path := "API session"; * | Path := "SSO (browser)" }
+      | groupBy([Account, SourceIP, Path], function=[count(as=Failures), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | case { test(Failures>=20) | Status := "🔴 many"; test(Failures>=5) | Status := "🟠 repeated"; * | Status := "🟢 occasional" }
+      | sort(Failures, order=desc, limit=100)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Account, SourceIP, Path, Failures, FirstSeen, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  au-spray:
+    x: 7
+    y: 8
+    width: 5
+    height: 6
+    title: Failed logins by source IP
+    description: 🔴 when one IP fails against 5 or more different accounts (password spraying pattern).
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.eventType="vim.event.BadUsernameSessionEvent" OR Vendor.desc=/^Failed login .* in SSO$/
+      | regex("^Cannot login (?<User1>.+)@(?<IP1>[0-9a-fA-F:.]+)$", field=Vendor.desc, strict=false)
+      | regex("^Failed login (?<User2>\S+) from (?<IP2>\S+) at ", field=Vendor.desc, strict=false)
+      | Account := coalesce([User1, User2, Vendor.user]) | SourceIP := coalesce([IP1, IP2])
+      | default(field=SourceIP, value="-")
+      | case { Vendor.eventType="vim.event.BadUsernameSessionEvent" | Path := "API session"; * | Path := "SSO (browser)" }
+      | groupBy([SourceIP], function=[count(as=Failures), count(Account, distinct=true, as=Accounts), collect([Account], limit=8), max(@timestamp, as=Latest)], limit=20000)
+      | case { test(Accounts>=5) | Status := "🔴 many accounts"; test(Failures>=20) | Status := "🟠 many failures"; * | Status := "🟢 low" }
+      | sort(Failures, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, SourceIP, Failures, Accounts, Account, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  au-ssofail:
+    x: 0
+    y: 14
+    width: 6
+    height: 6
+    title: SSO authentication failures by account and reason
+    description: Straight from the SSO identity service, including attempts that never reach vCenter itself. Lockouts = attempts rejected while the account was locked.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset=/^vcenter\.sso-(identity-sts|websso)$/ Vendor.message=/Failed to authenticate principal \[/
+      | regex("Failed to authenticate principal \[(?<Account>[^\]]+)\](?<Tail>.*)$", field=Vendor.message, strict=false)
+      | Account!="{}"
+      | case { #event.dataset="vcenter.sso-websso" | Channel := "Browser (websso)"; * | Channel := "Token service (STS)" }
+      | groupBy([Account, Channel], function=[
+          {Tail=/for tenant/ | count(as=Failures)},
+          {Tail=/account locked/i | count(as=Lockouts)},
+          {Tail=/expired/i | count(as=PasswordExpired)},
+          max(@timestamp, as=Latest)], limit=20000)
+      | default(field=[Failures, Lockouts, PasswordExpired], value=0)
+      | case { test(Lockouts>0) | Status := "🔴 locked out"; test(Failures>=5) | Status := "🟠 repeated"; * | Status := "🟢 occasional" }
+      | sort(Failures, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Account, Channel, Failures, Lockouts, PasswordExpired, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  au-interactive:
+    x: 6
+    y: 14
+    width: 6
+    height: 6
+    title: vSphere Client logins (SSO) by account and workstation
+    description: Who opened the vSphere Client from which workstation. Most recent first.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.EventEx" Vendor.desc=/^(Successful login|Failed login) .* in SSO$/
+      | regex("^(?<Kind>Successful login|Failed login) (?<Account>\S+) from (?<SourceIP>\S+) at ", field=Vendor.desc, strict=false)
+      | groupBy([Account, SourceIP], function=[
+          {Kind="Successful login" | count(as=Successful)},
+          {Kind="Failed login" | count(as=Failed)},
+          min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | default(field=[Successful, Failed], value=0)
+      | case { test(Failed>=5) | Status := "🔴 repeated failures"; test(Failed>0) | Status := "🟠 failures"; * | Status := "🟢 normal" }
+      | sort(Latest, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Account, SourceIP, Successful, Failed, FirstSeen, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  au-remote:
+    x: 0
+    y: 20
+    width: 7
+    height: 7
+    title: Remote API sessions by account, source and client
+    description: Successful API logins from the network. 🟠 marks the built-in Administrator@vsphere.local, which should not be the daily or tooling account.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.UserLoginSessionEvent"
+      | regex("@(?<SourceIP>[0-9a-fA-F:.]+) logged in as (?<Client>.*)$", field=Vendor.desc, strict=false)
+      | SourceIP=* SourceIP!="127.0.0.1" SourceIP!="::1"
+      | Account := Vendor.user
+      | case {
+          Account=/^(root|dcui)$/i | Class := "🔴 built-in host account";
+          Account=/\\Administrator$|^administrator@/i | Class := "🟠 built-in SSO administrator";
+          Account=/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i | Class := "⚙️ vCenter solution user";
+          * | Class := "🟢 named or service account" }
+      | groupBy([Class, Account, SourceIP, Client], function=[count(as=Logins), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Logins, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Class, Account, SourceIP, Client, Logins, FirstSeen, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  au-clients:
+    x: 7
+    y: 20
+    width: 5
+    height: 7
+    title: API clients (user agents) seen from the network
+    description: Tooling that talks to the vCenter API. A scripting client that is new to the environment or runs from a workstation is worth a question.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.UserLoginSessionEvent"
+      | regex("@(?<SourceIP>[0-9a-fA-F:.]+) logged in as (?<Client>.*)$", field=Vendor.desc, strict=false)
+      | SourceIP=* SourceIP!="127.0.0.1" SourceIP!="::1"
+      | Account := Vendor.user
+      | case {
+          Client=/govc|govmomi|terraform|pyvmomi|powercli|python|curl|wget|go-http-client|rbvmomi|ansible|perl|java\//i | Kind := "🟠 scripting / automation";
+          Client=/^(VMware-client|VMware vim-java|API-GW|vAPI|cl\/|k8s-csi)/i | Kind := "🟢 VMware client or integration";
+          * | Kind := "🟡 other" }
+      | groupBy([Kind, Client], function=[count(as=Logins), count(Account, distinct=true, as=Accounts), count(SourceIP, distinct=true, as=SourceIPs), max(@timestamp, as=Latest)], limit=5000)
+      | sort(Logins, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Kind, Client, Logins, Accounts, SourceIPs, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  pr-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: Who may do what, and who changed it
+    description: ''
+    type: note
+    text: |-
+      Permissions in vSphere live in two layers: **vCenter roles and permissions** on inventory objects (`Permission*`, `Role*` events) and the **SSO domain** behind them (local users, groups, password and lockout policy, identity sources). An SSO administrator can grant himself everything, so every write operation in the SSO administration log is listed with actor, role and detail; read-only calls and vCenter's own solution users are filtered out. Privilege check failures show users reaching beyond their role. Automatic rotations of `vpxuser` and service accounts are marked 🟢.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  pr-changes:
+    x: 0
+    y: 2
+    width: 12
+    height: 6
+    title: Permission, role and account changes in vCenter
+    description: Newest first. An empty table means no permission, role or account change was logged in the time range.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.eventType=/^vim\.event\.(Permission(Added|Removed|Updated)Event|Role(Added|Removed|Updated)Event|Account(Created|Removed|Updated)Event|UserAssignedToGroup|UserUnassignedFromGroup|UserPasswordChanged|VimAccountPasswordChangedEvent|HostAdminDisableEvent|HostAdminEnableEvent)$/ OR Vendor.desc=/[Gg]lobal permission/
+      | case {
+          Vendor.eventType=/Permission|Role/ | Rating := "🔴 permission or role";
+          Vendor.desc=/[Gg]lobal permission/ | Rating := "🔴 global permission";
+          Vendor.eventType=/Account(Created|Removed|Updated)|UserAssigned|UserUnassigned/ | Rating := "🟠 local account or group";
+          Vendor.eventType=/HostAdmin/ | Rating := "🟠 lockdown mode";
+          Vendor.desc=/vpxuser|VIM account/ | Rating := "🟢 automatic vpxuser rotation";
+          * | Rating := "🟠 password change" }
+      | case { Vendor.user=/./ | Actor := Vendor.user; * | Actor := "System" }
+      | sort(@timestamp, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | Change := replace("^vim\.event\.", with="", field=Vendor.eventType)
+      | Detail := format("%.220s", field=Vendor.desc)
+      | table([Rating, Time, Change, Actor, Detail], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  pr-privfail:
+    x: 0
+    y: 8
+    width: 6
+    height: 6
+    title: Privilege check failures by user and missing privilege
+    description: Often just the client checking which buttons to show. Many different privileges for one user in a short time look like probing.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.desc=/^Privilege check failed for user /
+      | regex("^Privilege check failed for user (?<Account>.+) for missing permission (?<Privilege>[\w.]+)\.", field=Vendor.desc, strict=false)
+      | default(field=[Account, Privilege], value="-")
+      | groupBy([Account, Privilege], function=[count(as=Failures), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | case { test(Failures>=50) | Status := "🔴 frequent"; test(Failures>=10) | Status := "🟠 repeated"; * | Status := "🟢 occasional" }
+      | sort(Failures, order=desc, limit=100)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Account, Privilege, Failures, FirstSeen, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  pr-faults:
+    x: 6
+    y: 8
+    width: 6
+    height: 6
+    title: 'Rejected API calls: authentication and permission faults'
+    description: API methods vCenter refused, from the vpxd service log. InvalidLogin on SessionManager.login mirrors the failed API logins in section 2.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd-main" log.level=error Vendor.message=/\[VpxLRO\] -- ERROR .*fault\.(NoPermission|InvalidLogin|NotAuthenticated|InvalidGuestLogin|GuestPermissionDenied|SecurityError|RestrictedVersion|PasswordExpired|InvalidClientCertificate|AdminDisabled)/
+      | regex("-- (?<Method>[A-Za-z]+\.[\w.]+): :?(?<Fault>[\w.]+)", field=Vendor.message, strict=false)
+      | regex("privilegeId = \"(?<Privilege>[^\"]+)\"", field=Vendor.message, strict=false)
+      | default(field=[Method, Fault, Privilege], value="-")
+      | Fault := replace("^(vim|vmodl)\.fault\.", with="", field=Fault)
+      | groupBy([Fault, Method, Privilege], function=[count(as=Calls), max(@timestamp, as=Latest)], limit=20000)
+      | case { Fault=/NoPermission|SecurityError|GuestPermissionDenied/ | Status := "🔴 permission denied"; * | Status := "🟠 authentication failed" }
+      | sort(Calls, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Fault, Method, Privilege, Calls, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  pr-ssoadmin:
+    x: 0
+    y: 14
+    width: 12
+    height: 7
+    title: 'SSO administration: changes to users, groups, policies and identity sources'
+    description: One row per write operation in the SSO domain, newest first. Role is the actor's SSO role (Administrator, ConfigurationUser, RegularUser, GuestUser).
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.ssoadminserver" Vendor.message=/with role '/
+      | regex("\[OpId=(?<OpId>[^\]]+)\]", field=Vendor.message, strict=false)
+      | regex("User \{Name: (?<Account>[^,]+), Domain: (?<Domain>[^}]+)\} with role '(?<Role>[^']+)'", field=Vendor.message, strict=false)
+      | regex("is authorized for method call '(?<Method>[^']+)'", field=Vendor.message, strict=false)
+      | regex("with role '[^']+'\] (?<Detail>.*)$", field=Vendor.message, strict=false)
+      | OpId=* Account=* Account!=/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      | Method!=/\.(get|find|retrieve|is|has|list|search|probe|check|query|login|logout)([A-Z]|$)/
+      | Detail!=/^(Get|Find|Retriev|Check|Search|List|Prob|Is |Has |Query)/i
+      | groupBy([OpId], function=[min(@timestamp, as=Ts), selectLast([Account, Domain, Role]), collect([Method], limit=3), collect([Detail], limit=3)], limit=20000)
+      | Method=*
+      | case {
+          Method=/Password|Lockout|IdentitySource|Role|Group|create|delete|remove|register|Certificate|Token/i | Rating := "🔴 identity or policy change";
+          * | Rating := "🟠 other change" }
+      | Actor := format("%s@%s", field=[Account, Domain])
+      | default(field=Detail, value="-")
+      | Detail := format("%.200s", field=Detail)
+      | sort(Ts, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=Ts, timezone=?{timezone="Europe/Berlin"})
+      | table([Rating, Time, Actor, Role, Method, Detail], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  pr-passwords:
+    x: 0
+    y: 21
+    width: 12
+    height: 6
+    title: Password and account events on the appliance and its service accounts
+    description: 'Appliance-local accounts (chage, passwd, useradd), vCenter service accounts and the root password expiry event. A chage entry once a day is a scheduled appliance job (audit table in section 6: login user none); an expired root password blocks shell and VAMI logins as root.'
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter"
+      | #event.dataset=/^vcenter\.(chage|svcaccountmgmt|passwd|useradd|usermod|userdel|groupadd|groupmod)$/ OR (#event.dataset="vcenter.vpxd" Vendor.desc=/^Root user password|^Password was changed for account|^VIM account password was changed/)
+      | Source := #event.dataset | Source := replace("^vcenter\.", with="", field=Source)
+      | Detail := coalesce([Vendor.desc, Vendor.message])
+      | regex("\] \[[\w.$]+\] (?<Short>.*)$", field=Detail, strict=false)
+      | Detail := coalesce([Short, Detail])
+      | Detail := replace("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", with="<id>", field=Detail)
+      | Detail := format("%.170s", field=Detail)
+      | groupBy([Source, Detail], function=[count(as=Events), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | case {
+          Detail=/has expired/i | Status := "🔴 expired";
+          Detail=/vpxuser|vpxd-svc-acct|Password change successful|VIM account password|Changing Account Password/i | Status := "🟢 automatic rotation";
+          * | Status := "🟠 review" }
+      | sort(Latest, order=desc, limit=100)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Source, Detail, Events, FirstSeen, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: What administrators and automation actually did
+    description: ''
+    type: note
+    text: |-
+      Every operation started in vCenter is logged as a task with the account that started it; the chart and first table show this per account, without vCenter's own solution users. The tables below pull out what matters in an incident: **deletions** (VMs, snapshots, datastore files), **copies and exports** (clones, OVF), **guest operations** (programs and files inside a VM through VMware Tools), **console access** and **host-level changes** (shutdown, firewall, SSH, lockdown mode). With build pipelines most of this is routine; look for the account or the time that does not fit.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ad-time:
+    x: 0
+    y: 2
+    width: 7
+    height: 6
+    title: Tasks per day by account
+    description: Tasks started by named and service accounts. vCenter solution users and extensions are excluded.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.TaskEvent" Vendor.user=/./
+      | Vendor.user!=/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i | Vendor.user!=/^com\.vmware\./
+      | Actor := Vendor.user
+      | timeChart(series=Actor, function=count(), span=1d, timezone=?{timezone="Europe/Berlin"}, limit=10)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ad-tasks:
+    x: 7
+    y: 2
+    width: 5
+    height: 6
+    title: Tasks by account and type
+    description: Who does what, most frequent first.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.TaskEvent" Vendor.user=/./
+      | Vendor.user!=/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i | Vendor.user!=/^com\.vmware\./
+      | Actor := Vendor.user
+      | Task := replace("^Task: ", with="", field=Vendor.desc)
+      | groupBy([Actor, Task], function=[count(as=Count), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Count, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Actor, Task, Count, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-impact:
+    x: 0
+    y: 8
+    width: 12
+    height: 7
+    title: High-impact operations by category, operation and account
+    description: Curated list of operations with security impact. Example shows the most recent event text. Sort by Category to read all deletions together.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.user!=/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      | case {
+          Vendor.eventType="vim.event.VmRemovedEvent" | Category := "🔴 Deletion" | Operation := "VM removed";
+          Vendor.eventType="vim.event.DatastoreFileDeletedEvent" | Category := "🔴 Deletion" | Operation := "Datastore file deleted";
+          Vendor.desc=/^Task: (Remove all snapshots|Remove snapshot|Unregister and Delete|Remove datastore|Delete virtual disk|Destroy)/ | Category := "🔴 Deletion" | Operation := Vendor.desc;
+          Vendor.eventType=/^vim\.event\.(HostShutdownEvent|HostRemovedEvent|HostDisconnectedEvent|EnteredMaintenanceModeEvent)$/ | Category := "🟠 Host availability" | Operation := Vendor.eventType;
+          Vendor.eventType="vim.event.VmClonedEvent" | Category := "🟠 Copy or export" | Operation := "VM cloned";
+          Vendor.desc=/^Task: (Export OVF template|Deploy OVF template)/ | Category := "🟠 Copy or export" | Operation := Vendor.desc;
+          Vendor.eventType=/^vim\.event\.(VmRelocatedEvent|VmMigratedEvent)$/ | Category := "🟡 Move" | Operation := Vendor.eventType;
+          Vendor.desc=/^Task: (Reconfigure virtual machine|Revert snapshot|Rename virtual machine|Mark (virtual machine )?as (template|virtual machine)|Reconfigure (cluster|host|alarm|dvs|distributed|port group)|Update option values)/ | Category := "🟡 Configuration" | Operation := Vendor.desc;
+          Vendor.eventType=/^vim\.event\.(Alarm(Created|Removed|Reconfigured)Event|ScheduledTask(Created|Removed|Reconfigured)Event|Dvs(Reconfigured|Destroyed)Event|DVPortgroup(Reconfigured|Destroyed)Event|ClusterReconfiguredEvent|DatastoreDestroyedEvent|DatastoreRemovedOnHostEvent)$/ | Category := "🟡 Configuration" | Operation := Vendor.eventType;
+          * | Category := "skip" }
+      | Category != "skip"
+      | Operation := replace("^(Task: |vim\.event\.)", with="", field=Operation)
+      | case { Vendor.user=/./ | Actor := Vendor.user; * | Actor := "System" }
+      | groupBy([Category, Operation, Actor], function=[count(as=Count), selectLast([Vendor.desc]), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Count, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | Example := format("%.150s", field=Vendor.desc)
+      | table([Category, Operation, Actor, Count, LastSeen, Example], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-deleted:
+    x: 0
+    y: 15
+    width: 12
+    height: 6
+    title: Deleted VMs and datastore files (latest first)
+    description: The individual deletions behind the tile in section 1. Many deletions by one account within minutes are the pattern to react to.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType=/^vim\.event\.(VmRemovedEvent|DatastoreFileDeletedEvent)$/
+      | case { Vendor.user=/./ | Actor := Vendor.user; * | Actor := "System" }
+      | sort(@timestamp, order=desc, limit=200)
+      | Time := formatTime("%Y-%m-%d %H:%M", field=@timestamp, timezone=?{timezone="Europe/Berlin"})
+      | Type := replace("^vim\.event\.", with="", field=Vendor.eventType)
+      | Detail := format("%.220s", field=Vendor.desc)
+      | table([Time, Type, Actor, Detail], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-guestops:
+    x: 0
+    y: 21
+    width: 6
+    height: 6
+    title: Guest operations inside VMs (VMware Tools)
+    description: Programs started and files moved inside a guest through the vCenter API. Legitimate for build and configuration tooling, otherwise a way into a VM that needs no network path.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.EventEx" Vendor.desc=/^Guest operation .* performed on Virtual machine /
+      | regex("^Guest operation (?<Operation>.+) performed on Virtual machine (?<VM>.+?)\.?$", field=Vendor.desc, strict=false)
+      | case { Vendor.user=/./ | Actor := Vendor.user; * | Actor := "System" }
+      | case {
+          Operation=/Start Program|Run Program|Registry|Alias/i | Rating := "🔴 code execution";
+          Operation=/Transfer|Delete|Create|Move|Change|Rename/i | Rating := "🟠 file operation";
+          * | Rating := "🟢 read-only" }
+      | groupBy([Rating, Actor, VM, Operation], function=[count(as=Count), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Count, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Rating, Actor, VM, Operation, Count, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-console:
+    x: 6
+    y: 21
+    width: 6
+    height: 6
+    title: Console access, exports and datastore file transfers
+    description: 'Ways to read or take data without touching the guest network: console sessions, OVF exports and direct datastore downloads.'
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.eventType="vim.event.VmAcquiredTicketEvent" OR Vendor.desc=/^Task: (Export OVF template|Put USB HID scan codes)|^File (download from|upload to) path /
+      | case {
+          Vendor.eventType="vim.event.VmAcquiredTicketEvent" | Type := "Remote console ticket";
+          Vendor.desc=/^Task: Export OVF template/ | Type := "OVF export";
+          Vendor.desc=/^File download from path / | Type := "Datastore file download";
+          Vendor.desc=/^File upload to path / | Type := "Datastore file upload";
+          * | Type := "Keystrokes sent to VM console (USB HID)" }
+      | case { Vendor.user=/./ | Actor := Vendor.user; * | Actor := "System" }
+      | groupBy([Type, Actor], function=[count(as=Count), selectLast([Vendor.desc]), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Count, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | Example := format("%.110s", field=Vendor.desc)
+      | table([Type, Actor, Count, LastSeen, Example])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ad-host:
+    x: 0
+    y: 27
+    width: 12
+    height: 6
+    title: 'Host-level changes: availability, firewall, SSH, lockdown mode'
+    description: ESXi changes as vCenter sees them. SSH or shell enabled and lockdown mode disabled are classic preparation steps before hypervisor-level ransomware.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd"
+      | Vendor.eventType=/^vim\.event\.(HostShutdownEvent|EnteredMaintenanceModeEvent|ExitMaintenanceModeEvent|HostConnectionLostEvent|HostDisconnectedEvent|HostRemovedEvent|HostAddedEvent|HostAdminDisableEvent|HostAdminEnableEvent|HostSyncFailedEvent)$/ OR Vendor.desc=/^Firewall configuration has changed|SSH|command line shell|ESXi Shell|[Ll]ockdown|Administrator access to the host|Remote access for ESXi local user|DCUI/
+      | case {
+          Vendor.desc=/SSH|command line shell|ESXi Shell|DCUI/ | Change := "🔴 SSH / shell / DCUI";
+          Vendor.desc=/[Ll]ockdown|Administrator access to the host/ | Change := "🔴 Lockdown mode";
+          Vendor.eventType=/HostAdmin/ | Change := "🔴 Lockdown mode";
+          Vendor.desc=/Remote access for ESXi local user/ | Change := "🔴 Host account locked";
+          Vendor.desc=/^Firewall configuration has changed/ | Change := "🟠 Host firewall";
+          Vendor.eventType=/Shutdown|Removed|Added/ | Change := "🟠 Host shutdown / inventory";
+          Vendor.eventType=/ConnectionLost|Disconnected|SyncFailed/ | Change := "🟠 Host connection";
+          * | Change := "🟡 Maintenance mode" }
+      | case { Vendor.user=/./ | Actor := Vendor.user; * | Actor := "System" }
+      | Detail := format("%.170s", field=Vendor.desc)
+      | groupBy([Change, Actor, Detail], function=[count(as=Count), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Latest, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Change, Actor, Detail, Count, FirstSeen, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ac-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: Who reaches the vCenter web and API endpoint
+    description: ''
+    type: note
+    text: |-
+      Every HTTPS request to vCenter on port 443 passes the built-in reverse proxy and is logged in `vcenter.envoy-access` with client IP, path, method, status and TLS version. Use it to check **network exposure**: which systems talk to vCenter at all, and does that match the management network design? A few monitoring or backup systems normally cause nearly all requests. `401`/`403` are rejected requests, `5xx` server-side failures. The section has its own time range (7 days, adjustable in the section header) because the access log is by far the largest log type.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ac-req:
+    x: 0
+    y: 2
+    width: 3
+    height: 3
+    title: HTTPS requests
+    description: All requests through the reverse proxy, including appliance-internal ones.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access"
+      | count(as=Requests)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ac-ips:
+    x: 3
+    y: 2
+    width: 3
+    height: 3
+    title: Remote client IPs
+    description: Distinct source addresses other than the appliance itself.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1"
+      | count(source.ip, distinct=true, as=RemoteClients)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ac-denied:
+    x: 6
+    y: 2
+    width: 3
+    height: 3
+    title: Rejected requests (401/403)
+    description: Requests from the network answered with 401 Unauthorized or 403 Forbidden.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1" http.response.status_code=/^(401|403)$/
+      | count(as=Rejected)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ac-5xx:
+    x: 9
+    y: 2
+    width: 3
+    height: 3
+    title: Server errors (5xx)
+    description: Requests from the network that ended in a server-side error.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1" http.response.status_code=/^5/
+      | count(as=ServerErrors)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ac-time:
+    x: 0
+    y: 5
+    width: 12
+    height: 5
+    title: Non-success responses to remote clients over time
+    description: Successful 2xx responses are left out so that rejections and errors stay visible.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1" http.response.status_code!=/^2/
+      | case {
+          http.response.status_code=/^3/ | StatusClass := "3xx redirect";
+          http.response.status_code=/^(401|403)$/ | StatusClass := "401/403 rejected";
+          http.response.status_code=/^4/ | StatusClass := "4xx other client error";
+          http.response.status_code=/^5/ | StatusClass := "5xx server error";
+          * | StatusClass := "other" }
+      | timeChart(series=StatusClass, function=count())
+    start: 7d
+    end: now
+    isLive: false
+    visualization: time-chart
+    type: query
+  ac-clients:
+    x: 0
+    y: 10
+    width: 12
+    height: 7
+    title: Clients by source IP
+    description: Paths = distinct URL paths. Few paths with many requests is a tool; hundreds of paths is a person in the vSphere Client. Compare the list with the systems that should reach vCenter.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1"
+      | case { http.response.status_code=/^(401|403)$/ | Rej := 1; * | Rej := 0 }
+      | case { http.response.status_code=/^5/ | Err := 1; * | Err := 0 }
+      | groupBy([source.ip], function=[count(as=Requests), count(url.path, distinct=true, as=Paths), sum(Rej, as=Rejected), sum(Err, as=ServerErrors), collect([tls.version], limit=3), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | case { test(Rejected>=20) | Status := "🔴 many rejections"; test(Rejected>0) | Status := "🟠 rejections"; * | Status := "🟢 normal" }
+      | sort(Requests, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | SourceIP := source.ip | TLS := tls.version
+      | table([Status, SourceIP, Requests, Paths, Rejected, ServerErrors, TLS, FirstSeen, LastSeen], limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ac-login:
+    x: 0
+    y: 17
+    width: 6
+    height: 6
+    title: Login and session endpoints by client
+    description: Where sessions are opened from. The SOAP login is recognised by the SOAPAction the parser stores in Vendor.upstream_cluster.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1"
+      | case {
+          url.path=/^\/(rest\/com\/vmware\/cis\/session|api\/session)/ | Endpoint := "REST session";
+          url.path=/^\/websso\// | Endpoint := "SSO web login (/websso)";
+          url.path=/^\/sts\// | Endpoint := "Security token service (/sts)";
+          url.path=/^\/ui\/login/ | Endpoint := "vSphere Client login (/ui/login)";
+          url.path=/^\/sdk/ Vendor.upstream_cluster=/^"?Login/ | Endpoint := "SOAP API login (/sdk)";
+          * | Endpoint := "skip" }
+      | Endpoint != "skip"
+      | groupBy([source.ip, Endpoint, http.request.method, http.response.status_code], function=[count(as=Requests), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Requests, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | SourceIP := source.ip | Method := http.request.method | Status := http.response.status_code
+      | table([SourceIP, Endpoint, Method, Status, Requests, LastSeen], limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ac-rejected:
+    x: 6
+    y: 17
+    width: 6
+    height: 6
+    title: Rejected and failed requests by client and path
+    description: IDs in paths are replaced by N. A single 401 before a login is normal; many from one client are not.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1" http.response.status_code=/^(401|403|5[0-9][0-9])$/
+      | Path := replace("[0-9a-f]{8}-[0-9a-f-]{27}|[0-9]{3,}", with="N", field=url.path)
+      | Path := format("%.90s", field=Path)
+      | case { http.response.status_code=/^5/ | Status := "🟡 server error"; * | Status := "🟠 rejected" }
+      | groupBy([Status, source.ip, http.response.status_code, http.request.method, Path], function=[count(as=Requests), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Requests, order=desc, limit=200)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | SourceIP := source.ip | Code := http.response.status_code | Method := http.request.method
+      | table([Status, SourceIP, Code, Method, Path, Requests, LastSeen], limit=200)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: Signs of an attack on vCenter itself
+    description: ''
+    type: note
+    text: |-
+      vCenter has a history of remotely exploitable flaws, and the appliance is a Linux system an attacker wants to persist on. The first two tables look for request patterns of public exploits (CVE-2021-21972, CVE-2021-21985, CVE-2021-22005, Log4Shell, path traversal); 🔴 means vCenter answered with 2xx. An empty table is the expected result but no patch check: DCERPC flaws such as CVE-2023-34048 leave no trace in HTTP logs. The other tables watch the appliance itself: management interface on port 5480, kernel audit log, scheduled jobs, shell and SSH use, and certificates close to expiry.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  ex-paths:
+    x: 0
+    y: 2
+    width: 7
+    height: 6
+    title: Requests matching known exploit paths
+    description: Requests from the network only. Vulnerability scanners produce 🟠 rows; a 🔴 row needs immediate triage of the appliance.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.envoy-access" source.ip=* source.ip!="127.0.0.1" source.ip!="::1" url.path=/vropspluginui\/rest\/services|h5-vsan\/rest\/proxy\/service|\/analytics\/(telemetry\/)?ph\/api\/|\/eam\/vib\?|\.\.;\/|\.\.\/|%2e%2e|%252e|\$\{|%24%7b|\/etc\/passwd|cmd\.exe/i
+      | case {
+          url.path=/vropspluginui/i | Indicator := "vROps plugin endpoint (CVE-2021-21972)";
+          url.path=/h5-vsan\/rest\/proxy/i | Indicator := "vSAN health plugin proxy (CVE-2021-21985)";
+          url.path=/\/analytics\//i | Indicator := "Analytics upload endpoint (CVE-2021-22005)";
+          url.path=/\$\{|%24%7b/i | Indicator := "Lookup expression in URL (Log4Shell pattern)";
+          url.path=/\.\.;\/|\.\.\/|%2e%2e|%252e/i | Indicator := "Path traversal sequence";
+          * | Indicator := "Other suspicious path" }
+      | case { http.response.status_code=/^2/ | Status := "🔴 answered 2xx"; * | Status := "🟠 attempted" }
+      | Path := format("%.110s", field=url.path)
+      | groupBy([Status, Indicator, source.ip, http.request.method, http.response.status_code, Path], function=[count(as=Requests), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Latest, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | SourceIP := source.ip | Method := http.request.method | Code := http.response.status_code
+      | table([Status, Indicator, SourceIP, Method, Code, Path, Requests, FirstSeen, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-jndi:
+    x: 7
+    y: 2
+    width: 5
+    height: 6
+    title: JNDI lookup strings in SSO and web service logs
+    description: Log4Shell attempts against vCenter arrive in HTTP headers of the SSO login and end up in these service logs.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset=/^vcenter\.(sso-websso|ui-access|vapi-endpoint-access|rhttpproxy-main|vami-access|vami-error|eam-access|vpxd-svcs-access)$/ Vendor.message=/\$\{[^}]{0,60}(jndi|lower:|upper:|env:|sys:|base64:)/i
+      | Source := #event.dataset | Source := replace("^vcenter\.", with="", field=Source)
+      | Sample := format("%.200s", field=Vendor.message)
+      | groupBy([Source], function=[count(as=Hits), selectLast([Sample]), min(@timestamp, as=First), max(@timestamp, as=Latest)])
+      | sort(Hits, order=desc, limit=50)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Source, Hits, FirstSeen, LastSeen, Sample])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-vami:
+    x: 0
+    y: 8
+    width: 6
+    height: 6
+    title: Appliance management interface (port 5480) by client
+    description: The VAMI controls updates, backup, root password, syslog and SSH of the appliance. It is rarely needed, so every client here should be explainable.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vami-access"
+      | regex("^(::ffff:)?(?<ClientIP>\S+) \S+ \S+ \[[^\]]+\] \"(?<Method>[A-Z]+) (?<Path>\S+) [^\"]*\" (?<Code>[0-9]{3})", field=Vendor.message, strict=false)
+      | ClientIP=*
+      | groupBy([ClientIP], function=[count(as=Requests), count(Path, distinct=true, as=Paths), {Code=/^(401|403)$/ | count(as=Rejected)}, min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | default(field=Rejected, value=0)
+      | case { test(Rejected>=20) | Status := "🔴 many rejections"; * | Status := "🟠 VAMI session" }
+      | sort(Latest, order=desc, limit=100)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, ClientIP, Requests, Paths, Rejected, FirstSeen, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-shell:
+    x: 6
+    y: 8
+    width: 6
+    height: 6
+    title: Shell, SSH and local account activity on the appliance
+    description: SSH and the bash shell are disabled on a hardened appliance, so sshd, sudo or bash rows mean someone worked on it. A single daily chage entry is a scheduled appliance job.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset=/^vcenter\.(sshd|sudo|su|login|bash|sh|useradd|usermod|userdel|groupadd|groupmod|passwd|chage|systemd-logind)$/
+      | Program := #event.dataset | Program := replace("^vcenter\.", with="", field=Program)
+      | Message := format("%.150s", field=Vendor.message)
+      | groupBy([Program, Message], function=[count(as=Events), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | case {
+          Program=/^(sshd|sudo|su|login|bash|sh|systemd-logind)$/ | Status := "🔴 interactive access";
+          Program=/^(useradd|usermod|userdel|groupadd|groupmod|passwd)$/ | Status := "🟠 account change";
+          * | Status := "🟢 routine" }
+      | sort(Latest, order=desc, limit=200)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([Status, Program, Message, Events, FirstSeen, LastSeen], limit=200)
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-audit:
+    x: 0
+    y: 14
+    width: 7
+    height: 6
+    title: Kernel audit log (auditd) by rule, command and login user
+    description: 'Audit records grouped per syscall event. LoginUser is the audit UID: ''none'' means a daemon or cron job, a number means a logged-in user changed a watched file such as /etc/shadow.'
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vcsa-audit"
+      | regex("^type=(?<AuditType>\w+) msg=audit\((?<AuditId>[0-9.:]+)\)", field=Vendor.message, strict=false)
+      | regex(" comm=\"(?<Command>[^\"]+)\" exe=\"(?<Executable>[^\"]+)\"", field=Vendor.message, strict=false)
+      | regex(" key=\"(?<RuleKey>[^\"]+)\"", field=Vendor.message, strict=false)
+      | regex(" success=(?<Success>\w+)", field=Vendor.message, strict=false)
+      | regex(" auid=(?<Auid>[0-9]+)", field=Vendor.message, strict=false)
+      | regex("^type=PATH .* name=\"(?<File>[^\"]+)\"", field=Vendor.message, strict=false)
+      | AuditId=*
+      | groupBy([AuditId], function=[selectLast([Command, Executable, RuleKey, Success, Auid, File]), max(@timestamp, as=Ts)], limit=50000)
+      | Command=*
+      | default(field=[RuleKey, Success, File], value="-")
+      | case { Auid="4294967295" | LoginUser := "none (system job)"; Auid=* | LoginUser := Auid; * | LoginUser := "-" }
+      | groupBy([RuleKey, Command, Executable, LoginUser, Success], function=[count(as=Events), collect([File], limit=6), max(Ts, as=Latest)], limit=20000)
+      | case { LoginUser="none (system job)" | Status := "🟢 system job"; * | Status := "🔴 interactive user" }
+      | sort(Events, order=desc, limit=100)
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | Files := File
+      | table([Status, RuleKey, Command, Executable, LoginUser, Success, Events, Files, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-cron:
+    x: 7
+    y: 14
+    width: 5
+    height: 6
+    title: Scheduled jobs on the appliance, rarest first
+    description: A stock appliance runs a small fixed set of jobs. A command that appears for the first time, or runs from /tmp or a home directory, is a persistence candidate.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.CROND" process.command_line=*
+      | regex("^\((?<CronUser>[^)]+)\)", field=Vendor.message, strict=false)
+      | default(field=CronUser, value="-")
+      | Command := format("%.150s", field=process.command_line)
+      | groupBy([CronUser, Command], function=[count(as=Runs), min(@timestamp, as=First), max(@timestamp, as=Latest)], limit=20000)
+      | sort(Runs, order=asc, limit=100)
+      | FirstSeen := formatTime("%Y-%m-%d %H:%M", field=First, timezone=?{timezone="Europe/Berlin"})
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | table([CronUser, Command, Runs, FirstSeen, LastSeen])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ex-certs:
+    x: 0
+    y: 20
+    width: 12
+    height: 6
+    title: Certificates reported as close to expiry
+    description: vCenter raises these events itself once a certificate nears its end date. Expired machine SSL or solution-user certificates stop logins and service-to-service authentication.
+    queryString: |-
+      #Vendor="vmware" #event.module="vcenter" #event.dataset="vcenter.vpxd" Vendor.eventType="vim.event.EventEx" Vendor.desc=/^Certificate '.*' from '.*' expires on /
+      | regex("^Certificate '(?<Subject>.*)' from '(?<Store>[^']+)' expires on (?<Expiry>[0-9-]+ [0-9:]+)", field=Vendor.desc, strict=false)
+      | Store=*
+      | groupBy([Store, Subject], function=[selectLast([Expiry]), count(as=Warnings), max(@timestamp, as=Latest)], limit=5000)
+      | parseTimestamp("yyyy-MM-dd HH:mm:ss", field=Expiry, timezone="UTC", as=ExpTs)
+      | DaysLeft := (ExpTs - now())/86400000 | DaysLeft := format("%.0f", field=DaysLeft)
+      | case { test(DaysLeft<0) | Status := "🔴 expired"; test(DaysLeft<=14) | Status := "🔴 expires within 14 days"; test(DaysLeft<=30) | Status := "🟠 expires within 30 days"; * | Status := "🟡 warning raised" }
+      | sort(DaysLeft, order=asc, limit=100)
+      | LastWarning := formatTime("%Y-%m-%d %H:%M", field=Latest, timezone=?{timezone="Europe/Berlin"})
+      | ExpiresUTC := Expiry
+      | table([Status, Store, Subject, ExpiresUTC, DaysLeft, Warnings, LastWarning])
+    start: 30d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+$schema: https://schemas.humio.com/dashboard/v0.17.0
