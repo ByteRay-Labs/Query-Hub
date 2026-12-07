@@ -1,0 +1,1447 @@
+name: ByteRay-OS-End-of-Life-Overview
+description: 'Operating system end-of-life / end-of-support overview for Windows, macOS and Linux (incl. kernel). Data: Falcon sensor event OsVersionInfo joined with the lookup file os-eol-lookup.csv. Upload the lookup file before importing. As of 07.12.2026'
+labels:
+- ByteRay
+- OS Lifecycle
+- End of Life
+timeSelector: {}
+sharedTimeInterval:
+  enabled: true
+  isLive: false
+  start: 7d
+updateFrequency: never
+parameters: {}
+sections:
+  overview:
+    title: 1 · Overview
+    collapsed: false
+    widgetIds:
+    - ov-intro
+    - kpi-hosts
+    - kpi-eol
+    - kpi-soon
+    - kpi-unknown
+    - ov-status
+    - ov-family
+    order: 0
+  os-all:
+    title: 2 · Operating systems in use
+    collapsed: false
+    widgetIds:
+    - os-intro
+    - os-all-table
+    order: 1
+  windows:
+    title: 3 · Windows
+    collapsed: false
+    widgetIds:
+    - win-intro
+    - win-releases
+    order: 2
+  macos:
+    title: 4 · macOS
+    collapsed: false
+    widgetIds:
+    - mac-intro
+    - mac-releases
+    order: 3
+  linux:
+    title: 5 · Linux distributions and kernels
+    collapsed: false
+    widgetIds:
+    - lin-intro
+    - lin-distros
+    - lin-kernels
+    order: 4
+  action:
+    title: 6 · Hosts requiring action
+    collapsed: false
+    widgetIds:
+    - act-intro
+    - hosts-action
+    order: 5
+  lookup:
+    title: 7 · Lookup table and maintenance
+    collapsed: false
+    widgetIds:
+    - lk-intro
+    - lookup-missing
+    - lookup-table
+    order: 6
+widgets:
+  ov-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: What this dashboard shows
+    description: ''
+    type: note
+    text: |-
+      **Which operating systems are in use, and how long are they still supported?**
+
+      Every Falcon sensor reports its operating system in the `OsVersionInfo` event. This dashboard takes the latest report per host in the selected time range, maps it to the lifecycle dates in the lookup file `os-eol-lookup.csv` and calculates the days left until end of life (EOL) – or the days a system is already overdue.
+
+      - **EOS** = end of mainstream support (afterwards security fixes only). **EOL** = end of free security updates – the date that drives the status.
+      - Hosts that did not report in the selected time range are not counted. Use 7 days or more; widen to 30 days to include rarely-online machines.
+      - All dates come from the lookup file. If it is missing, every widget fails; if an OS is missing in it, the host shows as ⚪ *Not in lookup* (see section 7).
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  kpi-hosts:
+    x: 0
+    y: 3
+    width: 3
+    height: 3
+    title: Hosts reporting
+    description: Hosts (Windows, macOS, Linux) that sent an OS report in the selected time range.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | count(aid, distinct=true, as=Hosts)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  kpi-eol:
+    x: 3
+    y: 3
+    width: 3
+    height: 3
+    title: Hosts end of life
+    description: Hosts whose operating system no longer receives free security updates.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | StatusCode="eol"
+      | count(as=Hosts)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  kpi-soon:
+    x: 6
+    y: 3
+    width: 3
+    height: 3
+    title: Hosts reaching EOL within 180 days
+    description: Hosts whose operating system reaches end of life within the next 180 days.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | StatusCode="soon"
+      | count(as=Hosts)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  kpi-unknown:
+    x: 9
+    y: 3
+    width: 3
+    height: 3
+    title: Hosts not in lookup
+    description: Hosts whose operating system has no entry in os-eol-lookup.csv. Should be 0 – see section 7.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | StatusCode="unknown"
+      | count(as=Hosts)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: single-value
+    type: query
+  ov-status:
+    x: 0
+    y: 6
+    width: 7
+    height: 7
+    title: Hosts by lifecycle status
+    description: Number of hosts per status, with the meaning of each status.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | case {
+          StatusCode="eol" | Rank := 1 | Meaning := "No security updates any more - upgrade, replace or isolate";
+          StatusCode="soon" | Rank := 2 | Meaning := "Security updates end within 180 days - migration should be under way";
+          StatusCode="year" | Rank := 3 | Meaning := "Security updates end within 12 months - plan and budget the migration";
+          StatusCode="maint" | Rank := 4 | Meaning := "Mainstream support has ended - security fixes only until the EOL date";
+          StatusCode="ok" | Rank := 5 | Meaning := "Fully supported";
+          * | Rank := 6 | Meaning := "Operating system is missing in the lookup file - add it (section 7)"
+        }
+      | groupBy([Rank, Status, Meaning], function=count(as=Hosts))
+      | sort(Rank, order=asc, type=number)
+      | table([Status, Hosts, Meaning])
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  ov-family:
+    x: 7
+    y: 6
+    width: 5
+    height: 7
+    title: Fleet by OS family
+    description: Share of hosts per OS family (from the lookup; platform name if the OS is not in the lookup).
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | Family := coalesce([os_family, Platform])
+      | groupBy([Family], function=count(as=Hosts))
+      | sort(Hosts, order=desc, limit=25)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: pie-chart
+    type: query
+  os-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: All operating systems, most urgent first
+    description: ''
+    type: note
+    text: |-
+      One row per operating system release in use, across all platforms, sorted by urgency: overdue systems first, then the ones closest to their EOL date.
+
+      - **Days to EOL** is negative when the system is overdue; **Remaining / overdue** shows the same value in words.
+      - **Paid extended support until** is the last date of a commercial extension (Microsoft ESU, Ubuntu Pro ESM, Red Hat ELS, SUSE LTSS, Freexian ELTS). It only applies if that subscription was actually bought – the status ignores it.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  os-all-table:
+    x: 0
+    y: 3
+    width: 12
+    height: 11
+    title: Operating systems with EOS / EOL dates and remaining time
+    description: Status · platform · OS release · hosts · end of mainstream support · end of life · days to EOL · remaining or overdue.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | groupBy([Status, Platform, OS, eos_date, eol_date, DaysCol, Remaining, ext_support_date, SortKey], function=count(as=Hosts), limit=max)
+      | sort(SortKey, order=asc, type=number, limit=1000)
+      | rename(field=[[OS, "Operating system"], [eos_date, "Mainstream support ends (EOS)"], [eol_date, "End of life (EOL)"], [DaysCol, "Days to EOL"], [Remaining, "Remaining / overdue"], [ext_support_date, "Paid extended support until"]])
+      | table([Status, Platform, "Operating system", Hosts, "Mainstream support ends (EOS)", "End of life (EOL)", "Days to EOL", "Remaining / overdue", "Paid extended support until"], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  win-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: Windows clients and servers
+    description: ''
+    type: note
+    text: |-
+      Windows is matched by **build number**, because support depends on the feature release, not on the name "Windows 11". Client editions are split into Home/Pro (24 months per release) and Enterprise/Education (36 months); LTSC/LTSB editions have their own fixed lifecycle.
+
+      Windows Server shows the end of mainstream support as EOS and the end of extended support as EOL. **ESU (paid) until** is the end of the Extended Security Updates program, where Microsoft offers one.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  win-releases:
+    x: 0
+    y: 2
+    width: 12
+    height: 10
+    title: Windows releases, editions and builds
+    description: One row per Windows release, edition, build and role (workstation, server, domain controller).
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=Win
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | case { ProductType=1 | Role := "Workstation"; ProductType=2 | Role := "Domain controller"; ProductType=3 | Role := "Server"; * | Role := "Unknown" }
+      | groupBy([Status, OS, ProductName, BuildNumber, Role, eos_date, eol_date, DaysCol, Remaining, ext_support_date, SortKey], function=count(as=Hosts), limit=max)
+      | sort(SortKey, order=asc, type=number, limit=1000)
+      | rename(field=[[OS, "Windows release"], [ProductName, "Edition"], [BuildNumber, "Build"], [eos_date, "Mainstream support ends (EOS)"], [eol_date, "End of life (EOL)"], [DaysCol, "Days to EOL"], [Remaining, "Remaining / overdue"], [ext_support_date, "ESU (paid) until"]])
+      | table([Status, "Windows release", Edition, Build, Role, Hosts, "Mainstream support ends (EOS)", "End of life (EOL)", "Days to EOL", "Remaining / overdue", "ESU (paid) until"], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  mac-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: macOS versions
+    description: ''
+    type: note
+    text: |-
+      Apple publishes **no official end-of-life dates**. In practice only the three latest major versions receive security updates, and the two older ones do not get every fix. A version therefore counts as EOL from the day its third successor is released.
+
+      For versions that are still supported, the EOL date in the lookup is an **estimate** (mid-September of the expected year) and is marked as such in the note column. Update the lookup once Apple ships the next major version.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  mac-releases:
+    x: 0
+    y: 3
+    width: 12
+    height: 7
+    title: macOS releases
+    description: One row per macOS major version. Empty if no Mac sensors report in the selected time range.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=Mac
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | groupBy([Status, OS, MacVer, eos_date, eol_date, DaysCol, Remaining, notes, SortKey], function=count(as=Hosts), limit=max)
+      | sort(SortKey, order=asc, type=number, limit=1000)
+      | rename(field=[[OS, "macOS release"], [MacVer, "Reported version"], [eos_date, "Successor released (EOS)"], [eol_date, "End of life (EOL)"], [DaysCol, "Days to EOL"], [Remaining, "Remaining / overdue"], [notes, "Note"]])
+      | table([Status, "macOS release", "Reported version", Hosts, "Successor released (EOS)", "End of life (EOL)", "Days to EOL", "Remaining / overdue", Note], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lin-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: Linux distributions and running kernels
+    description: ''
+    type: note
+    text: |-
+      The distribution is read from `/etc/os-release` (`ID` and `VERSION_ID`), which the sensor sends with every OS report. The status follows the **distribution** lifecycle: for Debian, EOS is the end of regular security support and EOL the end of Debian LTS; for RHEL-family systems, EOS is the end of full support and EOL the end of maintenance support.
+
+      The kernel table lists every running kernel with its build date and age. **Upstream maintenance** is the kernel.org status of the series and is informational only: distribution kernels (Debian, Ubuntu, RHEL, SLES …) are patched by the vendor for as long as the distribution is supported, even when the upstream series has ended. An old kernel on a supported distribution usually means pending updates or a missing reboot.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  lin-distros:
+    x: 0
+    y: 3
+    width: 12
+    height: 8
+    title: Linux distributions
+    description: One row per distribution release with EOS / EOL dates and remaining time.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=Lin
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | groupBy([Status, OS, eos_date, eol_date, DaysCol, Remaining, ext_support_date, SortKey], function=count(as=Hosts), limit=max)
+      | sort(SortKey, order=asc, type=number, limit=1000)
+      | rename(field=[[OS, "Distribution"], [eos_date, "Mainstream support ends (EOS)"], [eol_date, "End of life (EOL)"], [DaysCol, "Days to EOL"], [Remaining, "Remaining / overdue"], [ext_support_date, "Paid extended support until"]])
+      | table([Status, Distribution, Hosts, "Mainstream support ends (EOS)", "End of life (EOL)", "Days to EOL", "Remaining / overdue", "Paid extended support until"], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lin-kernels:
+    x: 0
+    y: 11
+    width: 12
+    height: 10
+    title: Running Linux kernels, oldest build first
+    description: Running kernel per distribution with build date, age in days and the upstream (kernel.org) status of the series.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=Lin
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | regex("^\S+ \S+ (?<Kernel>\S+)", field=OSVersionString, strict=false)
+      | regex("\((?<KDateIso>[0-9]{4}-[0-9]{2}-[0-9]{2})\)", field=OSVersionString, strict=false)
+      | regex("(?<KMon>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(?<KDay>[0-9]{1,2})\s+[0-9]{2}:[0-9]{2}:[0-9]{2}\s+(\S+\s+)?(?<KYear>[0-9]{4})", field=OSVersionString, strict=false)
+      | case {
+          KDateIso=* | KIso := format("%sT00:00:00Z", field=[KDateIso]) | KBuiltTs := parseTimestamp(field=KIso);
+          KYear=* | KTxt := format("%s %s %s 00:00:00 Z", field=[KYear, KMon, KDay]) | KBuiltTs := parseTimestamp("yyyy MMM d HH:mm:ss X", field=KTxt);
+          *
+        }
+      | case {
+          KBuiltTs=* | KernelBuilt := formatTime("%Y-%m-%d", field=KBuiltTs, timezone="UTC") | KernelAge := (now() - KBuiltTs) / 86400000 | KernelAge := math:floor(KernelAge) | KSort := KernelAge;
+          * | KernelBuilt := "–" | KernelAge := "–" | KSort := -1
+        }
+      | default(field=Kernel, value="unknown")
+      | Distro := OS
+      | DistroStatus := Status
+      | drop([os_name, eol_date, notes])
+      | KernelKey := format("kernel:%s.%s", field=[MajorVersion, MinorVersion])
+      | match(file="os-eol-lookup.csv", field=KernelKey, column=os_key, strict=false, include=[os_name, eol_date, notes])
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | UpIso := format("%sT00:00:00Z", field=[eol_date])
+            | UpTs := parseTimestamp(field=UpIso)
+            | case { test(UpTs + 86400000 < now()) | Upstream := format("ended %s", field=[eol_date]); * | Upstream := format("maintained until %s", field=[eol_date]) };
+          os_name=* | Upstream := "current stable series";
+          * | Upstream := "series not in lookup" | os_name := format("Linux %s.%s", field=[MajorVersion, MinorVersion])
+        }
+      | default(field=notes, value="–", replaceEmpty=true)
+      | groupBy([Distro, DistroStatus, Kernel, KernelBuilt, KernelAge, KSort, os_name, Upstream, notes], function=count(as=Hosts), limit=max)
+      | sort(KSort, order=desc, type=number, limit=1000)
+      | rename(field=[[Distro, "Distribution"], [DistroStatus, "Distribution status"], [Kernel, "Running kernel"], [KernelBuilt, "Kernel built"], [KernelAge, "Kernel age (days)"], [os_name, "Upstream series"], [Upstream, "Upstream maintenance"], [notes, "Note"]])
+      | table([Distribution, "Distribution status", "Running kernel", "Kernel built", "Kernel age (days)", Hosts, "Upstream series", "Upstream maintenance", Note], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  act-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 2
+    title: Hosts that are end of life or reach EOL within 180 days
+    description: ''
+    type: note
+    text: |-
+      The work list: every host that is already end of life (🔴) or reaches its EOL date within the next 180 days (🟠), most overdue first. Use it to plan upgrades, replacements or – where neither is possible – isolation and compensating controls. The table shows up to 1,000 hosts.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  hosts-action:
+    x: 0
+    y: 2
+    width: 12
+    height: 12
+    title: Hosts end of life or expiring within 180 days
+    description: Host · OS · EOL date · days overdue or remaining · sensor version · time of the last OS report.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | StatusCode=/^(eol|soon)$/
+      | LastSeen := formatTime("%Y-%m-%d %H:%M", field=LastReport, timezone="Europe/Berlin")
+      | sort(SortKey, order=asc, type=number, limit=1000)
+      | rename(field=[[ComputerName, "Host"], [OS, "Operating system"], [eol_date, "End of life (EOL)"], [DaysCol, "Days to EOL"], [Remaining, "Remaining / overdue"], [ext_support_date, "Paid extended support until"], [AgentVersion, "Sensor version"], [LastSeen, "Last OS report (Europe/Berlin)"], [aid, "Agent ID"]])
+      | table([Status, Host, Platform, "Operating system", "End of life (EOL)", "Days to EOL", "Remaining / overdue", "Paid extended support until", "Sensor version", "Last OS report (Europe/Berlin)", "Agent ID"], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lk-intro:
+    x: 0
+    y: 0
+    width: 12
+    height: 3
+    title: Where the dates come from – and how to maintain them
+    description: ''
+    type: note
+    text: |-
+      All lifecycle dates live in the lookup file **`os-eol-lookup.csv`**. To change a date or add an operating system, edit the CSV and upload it again under the same name – no query has to be touched.
+
+      - **Key format (`os_key`)** – Windows client: `win:client:<build>:<pro|ent|ltsc|iot-ltsc>` · Windows Server: `win:server:<build>` · macOS: `mac:<major>` · Linux: `lin:<os-release ID>:<VERSION_ID>` or `lin:<ID>:<major>.x` for a whole major version · kernel: `kernel:<major>.<minor>`.
+      - **Columns** – `eos_date` end of mainstream support · `eol_date` end of free security updates · `ext_support_date` end of paid extended support. Dates are `YYYY-MM-DD`; leave `eol_date` empty if no date has been announced.
+      - The first table lists operating systems in use that are **missing** in the lookup, together with the exact key to add. The second table shows the complete lookup with the status calculated for today.
+    backgroundColor: '#1a1f2e'
+    textColor: '#f4f1ea'
+  lookup-missing:
+    x: 0
+    y: 3
+    width: 12
+    height: 5
+    title: Operating systems in use that are missing in the lookup
+    description: Should be empty. Each row shows the key to add to os-eol-lookup.csv.
+    queryString: |-
+      #event_simpleName=OsVersionInfo event_platform=/^(Win|Mac|Lin)$/
+      | groupBy([aid], function=[selectLast([ComputerName, event_platform, ProductName, BuildNumber, ProductType, MajorVersion, MinorVersion, OSVersionFileData, OSVersionString, AgentVersion]), max(@timestamp, as=LastReport)], limit=max)
+      | match(file="aid_master_main.csv", field=aid, include=[Version], strict=false)
+      | OsRel := parseHexString(OSVersionFileData)
+      | case {
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i ProductName=/IoT/i | WinEd := "iot-ltsc";
+          event_platform="Win" ProductType=1 ProductName=/LTS[CB]/i | WinEd := "ltsc";
+          event_platform="Win" ProductType=1 ProductName=/Pro Education/i | WinEd := "pro";
+          event_platform="Win" ProductType=1 ProductName=/Enterprise|Education/i | WinEd := "ent";
+          * | WinEd := "pro"
+        }
+      | case {
+          event_platform="Win" ProductType=1
+            | Platform := "Windows"
+            | os_key := format("win:client:%s:%s", field=[BuildNumber, WinEd])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Win"
+            | Platform := "Windows"
+            | os_key := format("win:server:%s", field=[BuildNumber])
+            | OsRaw := format("%s (build %s)", field=[ProductName, BuildNumber]);
+          event_platform="Lin"
+            | Platform := "Linux"
+            | regex("(?m)^ID=\"?(?<LinId>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("(?m)^VERSION_ID=\"?(?<LinVer>[0-9]+(\.[0-9]+)?)", field=OsRel, strict=false)
+            | regex("(?m)^NAME=\"?(?<LinName>[^\"\n]+)", field=OsRel, strict=false)
+            | regex("^(?<LinMajor>[0-9]+)", field=LinVer, strict=false)
+            | default(field=[LinId, LinVer, LinMajor], value="unknown")
+            | LinId := lower(LinId)
+            | os_key := format("lin:%s:%s", field=[LinId, LinVer])
+            | os_key_fb := format("lin:%s:%s.x", field=[LinId, LinMajor])
+            | LinName := coalesce([LinName, Version, "Linux"])
+            | OsRaw := format("%s %s", field=[LinName, LinVer]);
+          event_platform="Mac"
+            | Platform := "macOS"
+            | regex("ProductVersion</key>\s*<string>(?<MacVerPl>[0-9.]+)", field=OsRel, strict=false)
+            | regex("\((?<MacVerAm>[0-9.]+)\)", field=Version, strict=false)
+            | MacVer := coalesce([MacVerPl, MacVerAm, "unknown"])
+            | regex("^(?<MacKey>10\.[0-9]+|[0-9]+)", field=MacVer, strict=false)
+            | default(field=MacKey, value="unknown")
+            | os_key := format("mac:%s", field=[MacKey])
+            | OsRaw := format("macOS %s", field=[MacVer]);
+          * | Platform := "Other" | os_key := "unknown" | OsRaw := "Unknown"
+        }
+      | match(file="os-eol-lookup.csv", field=os_key, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes])
+      | case {
+          os_name=* | InLookup := "yes";
+          os_key_fb=* | match(file="os-eol-lookup.csv", field=os_key_fb, column=os_key, strict=false, include=[os_family, os_name, release_date, eos_date, eol_date, ext_support_date, notes]);
+          *
+        }
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | StatusCode="unknown"
+      | default(field=os_key_fb, value="–")
+      | groupBy([Platform, OsRaw, os_key, os_key_fb], function=count(as=Hosts), limit=max)
+      | sort(Hosts, order=desc, limit=200)
+      | rename(field=[[OsRaw, "Reported operating system"], [os_key, "Lookup key to add (os_key)"], [os_key_fb, "Alternative key for the whole major version"]])
+      | table([Platform, "Reported operating system", Hosts, "Lookup key to add (os_key)", "Alternative key for the whole major version"])
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+  lookup-table:
+    x: 0
+    y: 8
+    width: 12
+    height: 14
+    title: Lookup file os-eol-lookup.csv – all lifecycle dates
+    description: Complete content of the lookup file with the status as of today.
+    queryString: |-
+      readFile("os-eol-lookup.csv")
+      | case { os_name=* | InLookup := "yes"; * | InLookup := "no" }
+      | case {
+          eol_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | HasEol := "yes"
+            | EolIso := format("%sT00:00:00Z", field=[eol_date])
+            | EolTs := parseTimestamp(field=EolIso)
+            | DaysToEOL := (EolTs + 86400000 - now()) / 86400000
+            | DaysToEOL := math:floor(DaysToEOL);
+          * | HasEol := "no" | DaysToEOL := 99999
+        }
+      | case {
+          eos_date=/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/
+            | EosIso := format("%sT00:00:00Z", field=[eos_date])
+            | EosTs := parseTimestamp(field=EosIso)
+            | DaysToEOS := (EosTs + 86400000 - now()) / 86400000
+            | DaysToEOS := math:floor(DaysToEOS);
+          * | DaysToEOS := 99999
+        }
+      | DaysAbs := math:abs(DaysToEOL)
+      | YearsAbs := DaysAbs / 365.25
+      | case {
+          InLookup="no" | StatusCode := "unknown" | Status := "⚪ Not in lookup" | Remaining := "unknown" | DaysCol := "–" | SortKey := 999999;
+          HasEol="no" | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := "no EOL date announced" | DaysCol := "–" | SortKey := 99999;
+          test(DaysToEOL < -365) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL < 0) | StatusCode := "eol" | Status := "🔴 End of life" | Remaining := format("%.0f days overdue", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 180) | StatusCode := "soon" | Status := "🟠 EOL within 180 days" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOL <= 365) | StatusCode := "year" | Status := "🟡 EOL within 12 months" | Remaining := format("%.0f days left", field=[DaysAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          test(DaysToEOS < 0) | StatusCode := "maint" | Status := "🔵 Security fixes only" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL;
+          * | StatusCode := "ok" | Status := "🟢 Supported" | Remaining := format("%.0f days left (%.1f years)", field=[DaysAbs, YearsAbs]) | DaysCol := DaysToEOL | SortKey := DaysToEOL
+        }
+      | OS := coalesce([os_name, OsRaw])
+      | default(field=[eos_date, eol_date, ext_support_date, notes], value="–", replaceEmpty=true)
+      | case { platform="Win" | PlatformName := "Windows"; platform="Mac" | PlatformName := "macOS"; platform="Lin" | PlatformName := "Linux"; platform="Kernel" | PlatformName := "Linux kernel"; * | PlatformName := platform }
+      | sort(field=[PlatformName, os_family, release_date], order=[asc, asc, desc], limit=1000)
+      | rename(field=[[PlatformName, "Platform"], [os_family, "Family"], [os_name, "Name"], [release_date, "Released"], [eos_date, "Mainstream support ends (EOS)"], [eol_date, "End of life (EOL)"], [Remaining, "Remaining / overdue"], [ext_support_date, "Paid extended support until"], [notes, "Notes"], [os_key, "Lookup key (os_key)"]])
+      | table([Status, Platform, Family, Name, Released, "Mainstream support ends (EOS)", "End of life (EOL)", "Remaining / overdue", "Paid extended support until", Notes, "Lookup key (os_key)"], limit=1000)
+    start: 7d
+    end: now
+    isLive: false
+    visualization: table-view
+    type: query
+$schema: https://schemas.humio.com/dashboard/v0.17.0
