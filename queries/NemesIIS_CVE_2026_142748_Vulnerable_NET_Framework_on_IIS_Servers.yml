@@ -1,0 +1,125 @@
+# --- Query Metadata ---
+# Human-readable name for the query. Will be displayed as the title.
+name: "NemesIIS (CVE-2026-142748) Vulnerable .NET Framework on IIS Servers"
+
+# Description of what the query does and its purpose.
+description: "This query identifies Windows Servers and Domain Controllers running Internet Information Services (IIS) alongside vulnerable versions of Microsoft .NET Framework affected by NemesIIS (CVE-2026-142748). By correlating active IIS indicators with the latest installed .NET build numbers, it pinpoints exposed systems requiring patching and reboots to prevent unauthenticated Remote Code Execution (RCE)."
+
+# The author or team that created the query.
+author: "Cyclo743"
+
+# The required log sources to run this query successfully in Next-Gen SIEM.
+log_sources:
+  - Endpoint
+
+# Tags for filtering and categorization.
+tags:
+  - Monitoring
+  - Detection
+
+cs_required_modules:
+  - Insight
+
+# --- Query Content ---
+# The actual CrowdStrike Query Language (CQL) code.
+cql: |
+  // 1. Buscar eventos de inventario/ejecución tanto de .NET Framework como de IIS
+  (#event_simpleName = /InstalledApplication|SoftwareUpdate|AppInstalled/i AND (AppName = /.NET Framework/i OR AppName = /Internet Information Services|IIS /i))
+  OR (#event_simpleName = /ProcessRollup2|ServiceStarted/i AND (ImageFileName = /w3wp\.exe|inetinfo\.exe/i OR ServiceDisplayName = /World Wide Web Publishing Service|W3SVC/i))
+
+  // 2. Excluir falsos positivos de SAP/Business
+
+  | AppVendor != /SAP|Business/i
+
+  // 3. Cruzar con inventario y filtrar solo Servidores (2 = Domain Controller, 3 = Server)
+  | aid =~ match(file="aid_master_main.csv", column=aid, include=[ProductType, Version, MachineDomain], strict=false)
+  | in(field="ProductType", values=[2, 3])
+
+  // 4. Clasificar si el evento confirma IIS o trae datos de .NET
+  | case {
+      AppName = /Internet Information Services|IIS /i | Tiene_IIS := 1;
+      ImageFileName = /w3wp\.exe|inetinfo\.exe/i | Tiene_IIS := 1;
+      ServiceDisplayName = /World Wide Web Publishing Service|W3SVC/i | Tiene_IIS := 1;
+      * | Tiene_IIS := 0;
+  }
+  | case {
+      AppName = /.NET Framework/i | Net_App := AppName | Net_Ver := AppVersion | Net_Path := AppPath | Net_Flag := UpdateFlag | Net_Time := @timestamp;
+      * | *;
+  }
+
+  // 5. Agrupar por servidor (aid) sin que IIS borre los datos de .NET
+  | groupBy([aid], function=[
+      max(Tiene_IIS, as=Confirmado_IIS),
+      selectLast([ComputerName, LocalIP, MachineDomain, ProductType, Version]),
+      selectLast([Net_App, Net_Ver, Net_Path, Net_Flag, Net_Time])
+  ], limit=20000)
+
+  // 6. Quedarnos únicamente con servidores que tienen IIS y .NET instalado
+  | Confirmado_IIS = 1
+  | Net_App = /.NET Framework/i
+  | Net_Flag != "2"
+  | Net_Flag != "0"
+
+  // 7. Separar versión y convertir a entero con parseInt
+  | regex("^(?<v1>\\d+)\\.(?<v2>\\d+)\\.(?<v3>\\d+)(?:\\.(?<v4>\\d+))?", field=Net_Ver)
+  | parseInt("v1", as="v1")
+  | parseInt("v2", as="v2")
+  | parseInt("v3", as="v3")
+  | parseInt("v4", as="v4")
+
+  // 8. Evaluar contra parches oficiales de NemesIIS (CVE-2026-142748)
+  | case {
+      v1 = 4 AND v2 = 8 AND v3 >= 9366 | Estado_NemesIIS := "Parcheado (Seguro)";
+      v1 = 4 AND v2 = 8 AND v3 >= 9000 AND v3 < 9366 | Estado_NemesIIS := "VULNERABLE (Actualizar 4.8.1)";
+      v1 = 4 AND v2 = 8 AND v3 >= 4813 AND v3 < 9000 | Estado_NemesIIS := "Parcheado (Seguro)";
+      v1 = 4 AND v2 = 8 AND v3 < 4813 | Estado_NemesIIS := "VULNERABLE (Actualizar 4.8)";
+      v1 = 4 AND v2 = 7 AND v3 >= 4152 | Estado_NemesIIS := "Parcheado (Seguro)";
+      v1 = 4 AND (v2 = 6 OR v2 = 7) | Estado_NemesIIS := "VULNERABLE (Actualizar 4.6/4.7)";
+      v1 = 2 AND v2 = 0 AND v3 = 50727 AND v4 >= 9192 | Estado_NemesIIS := "Parcheado (Seguro)";
+      v1 = 2 AND v2 = 0 AND v3 = 50727 AND v4 >= 8990 AND v4 < 9192 | Estado_NemesIIS := "Revisar Build según OS (3.5)";
+      v1 = 2 AND v2 = 0 AND v3 = 50727 AND v4 < 8990 | Estado_NemesIIS := "VULNERABLE (Actualizar 3.5)";
+      v1 = 4 AND v2 <= 5 | Estado_NemesIIS := "VULNERABLE (Versión obsoleta)";
+      * | Estado_NemesIIS := "Revisar manualmente";
+  }
+
+  // 9. Limpiar campos auxiliares, restaurar nombres originales y ordenar
+  | drop([v1, v2, v3, v4, Confirmado_IIS, Tiene_IIS])
+  | rename(field="Net_App", as="AppName")
+  | rename(field="Net_Ver", as="AppVersion")
+  | rename(field="Net_Path", as="AppPath")
+  | rename(field="Net_Flag", as="UpdateFlag")
+  | rename(field="Net_Time", as="Ultima_Revision")
+  | UpdateFlag match {
+      "1" => UpdateFlag := "Enumeracion";
+      "3" => UpdateFlag := "App instalada";
+      "4" => UpdateFlag := "App obsoleta";
+      "5" => UpdateFlag := "App revisada";
+      * => *;
+  }
+  | sort(Estado_NemesIIS, order=desc, limit=20000)
+
+# Explanation of the query. Uses markdown for formatting on the webpage.
+explanation: |
+  ## What the Query Looks For
+  **NemesIIS (CVE-2026-142748)** is a critical Remote Code Execution vulnerability affecting ASP.NET / .NET Framework running on **Microsoft IIS**. Servers without the IIS role enabled are not exploitable via this vector.
+
+  This query correlates host software inventory with IIS activity to:
+  1. Confirm whether **IIS** is installed or actively running (`w3wp.exe`, `inetinfo.exe`, or `W3SVC`).
+  2. Extract the **most recent** `.NET Framework` installation state (`selectLast`) while excluding uninstalled entries (`UpdateFlag != 2`).
+  3. Parse `AppVersion` into numeric segments and evaluate them against Microsoft's official December 2026 fixed builds:
+
+  | .NET Framework Branch | Minimum Patched Build |
+  | :--- | :--- |
+  | **.NET 4.8.1** | `4.8.9366.0` or higher |
+  | **.NET 4.8** | `4.8.4813.0` or higher |
+  | **.NET 4.6.2 – 4.7.2** | `4.7.4152.0` or higher |
+  | **.NET 3.5 (2.0.50727.x)** | `8990` (Server 2016), `9077` (Server 2019), `9192` (Server 2022/2025) |
+
+  ## Recommended Timeframe & Telemetry
+  * **Timeframe:** Run over **7 days** to ensure full sensor application enumeration (`InstalledApplication`) is captured alongside IIS service activity.
+  * **Reboot Tracking:** Installing the security update does not remediate CVE-2026-142748 until the Windows Server is rebooted. Hosts will continue showing as vulnerable until a reboot occurs and CrowdStrike logs the updated build.
+
+  ## False Positives & Tuning
+  * **Third-Party Software:** Vendors like SAP often bundle components with `.NET` in the `AppName`; these are filtered out via `AppVendor != /SAP|Business/i`.
+  * **Performance Tuning:** In very large environments, removing `ProcessRollup2` from the first filter and relying solely on `ServiceStarted` (`W3SVC`) and `InstalledApplication` significantly speeds up execution.
+  * **Actionable View:** Add `| Estado_NemesIIS != "Parcheado (Seguro)"` before `sort()` to display only unpatched systems.
