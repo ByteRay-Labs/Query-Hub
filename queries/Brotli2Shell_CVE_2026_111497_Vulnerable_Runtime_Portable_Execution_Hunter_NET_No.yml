@@ -1,0 +1,60 @@
+# --- Query Metadata ---
+# Human-readable name for the query. Will be displayed as the title.
+name: "Brotli2Shell (CVE-2026-111497) - Vulnerable Runtime & Portable Execution Hunter (.NET, Node.js, Bun, PHP)"
+
+# Description of what the query does and its purpose.
+description: "Detects servers running or having vulnerable versions of .NET (8/9/10/EOL), Node.js, Bun, and PHP affected by Brotli2Shell (CVE-2026-111497), including standalone/portable binaries outside Program Files (such as CI/CD agents)."
+
+# The author or team that created the query.
+author: "Cyclo743"
+
+# The required log sources to run this query successfully in Next-Gen SIEM.
+log_sources:
+  - Endpoint
+
+# Tags for filtering and categorization.
+tags:
+  - Hunting
+  - Monitoring
+  - Detection
+
+cs_required_modules:
+  - Insight
+
+# --- Query Content ---
+# The actual CrowdStrike Query Language (CQL) code.
+cql: |
+  // 1. Buscar eventos de inventario y ejecución de PHP (Windows y Linux)
+  (#event_simpleName = /InstalledApplication|SoftwareUpdate|AppInstalled/i AND (
+      AppName = /^PHP(\s|\d|$|-)/i OR 
+      AppName = /^php\d*-cli$/i OR 
+      AppName = /^php\d*-fpm$/i OR 
+      AppName = /^php\d*-common$/i
+  ))
+  OR (
+      #event_simpleName = /ProcessRollup2/i AND 
+      ImageFileName = /(\\|\/)(php|php-cgi|php-fpm\d*(\.\d+)?)(\.exe)?$/i
+  )
+
+  // 2. Excluir falsos positivos (ej. phpMyAdmin, librerías sueltas que no son el runtime)
+
+  | AppName != /phpMyAdmin|phpPgAdmin|phpDocumentor/i
+
+  // 3. Cruzar con inventario de Falcon y filtrar solo Servidores (2 = DC, 3 = Server)
+  | aid =~ match(file="aid_master_main.csv", column=aid, include=[ProductType, Version, MachineDomain], strict=false)
+  | in(field="ProductType", values=["2", "3"])
+
+  // 4. Clasificar el origen (Inventario vs Ejecución portátil/sin registro) y extraer versión
+  | case {
+      #event_simpleName = /InstalledApplication|SoftwareUpdate|AppInstalled/i | Tipo_Deteccion := "Inventario" | re
+
+# Explanation of the query. Uses markdown for formatting on the webpage.
+explanation: |
+  ### Overview
+  This query hunts for assets exposed to **Brotli2Shell (CVE-2026-111497)** across Windows and Linux server environments (`ProductType` 2 and 3). Unlike traditional IIS/.NET Framework vulnerabilities, Brotli2Shell impacts modern runtimes bundling Google's Brotli decoder (`1.0.3` through `1.2.0`).
+
+  ### Detection Logic
+  1. **Software Inventory & Execution Telemetry:** Correlates `InstalledApplication`, `SoftwareUpdate`, and `AppInstalled` events with `ProcessRollup2` executions for `dotnet.exe`, `node.exe`, `bun.exe`, and `php.exe` outside standard `Program Files` directories (catching self-contained apps and CI/CD agents like Azure DevOps/VSTS).
+  2. **Branch & Package Separation:** Splits SDKs from Runtimes and groups by major version (`v1`) so side-by-side installations (e.g., vulnerable `.NET 8` alongside patched `.NET 10`) do not mask each other.
+  3. **Automated Patch Evaluation:** Compares extracted semantic versions against official vendor remediation thresholds:
+     * **.NET 8 / 9 / 10:** `< 8.0.3
